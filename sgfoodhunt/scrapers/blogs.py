@@ -28,9 +28,9 @@ FOOD_SLUG_RE = re.compile(
     r"dumpling|kopitiam|bar|bars|supper|ice-cream|gelato|korean|japanese|chinese|thai|italian|"
     r"indian|western)s?(?=[-/]|$)"
 )
-#: guides to other cities (same blogs cover JB, Bali, Phuket...)
+#: guides to other cities (same blogs cover JB, Bali, Phuket...) and region-wide round-ups
 OVERSEAS_SLUG_RE = re.compile(
-    r"(?:^|[-/])(?:johor|jb|malaysia|kuala-lumpur|kl|penang|melaka|malacca|batam|bintan|bali|"
+    r"(?:^|[-/])(?:asia|johor|jb|malaysia|kuala-lumpur|kl|penang|melaka|malacca|batam|bintan|bali|"
     r"seminyak|phuket|bangkok|thailand|hong-kong|taipei|taiwan|tokyo|osaka|japan|seoul|korea)"
     r"(?=[-/]|$)"
 )

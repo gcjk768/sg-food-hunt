@@ -536,6 +536,11 @@ def test_not_a_place_and_hotel_guards(app_config: AppConfig) -> None:
 
     for bad in ("(CLOSED) Error 404", "Far East Plaza", "1", "North Singapore"):
         assert reason(bad) == "not a place to eat"
+    # section headings of a one-venue article, saved as venues
+    for bad in ("What to order at Five Star Dim Sum", "How to get there?", "Guide to the best cafes"):
+        assert reason(bad) == "not a place to eat"
+    for good in ("What The Fish", "Where's The Pig", "Five Star Dim Sum"):
+        assert reason(good) is None
     assert "hotel" in (reason("Mandarin Oriental, Singapore") or "")
     assert (
         reason("Mandarin Oriental, Singapore", "restaurants_expensive")
