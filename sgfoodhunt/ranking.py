@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 
 # Unpriced venues sent to the model per run (10 a call). The local model needs about a minute
 # or more per call (2-3 on the NAS), so a backlog clears over several runs, not in one long one.
-PRICE_ESTIMATES_PER_RUN = 100
+PRICE_ESTIMATES_PER_RUN = 200
 
 
 @dataclass(slots=True)
@@ -155,10 +155,9 @@ async def rank_run(
     cache = cache or ResponseCache(config.resolve(config.settings.paths.cache_dir))
     if ai is None:
         ai = build_ai_client(config.settings.ai, cache, offline=social_offline)
-    for v in venues.values():
-        analyse_venue(v, config, ai=ai if v.last_seen_run == run_id else None)
     # price tiers (website only) hide a venue with no price: ask the model for the unpriced ones
-    # in those tiers' pools, newest first. A stated price always wins over the estimate.
+    # in those tiers' pools, newest first. A stated price always wins over the estimate. Runs
+    # before review analysis: both share the call cap, and a big batch of new venues used it all.
     tier_pools = {
         k
         for c in config.categories.categories
@@ -179,6 +178,8 @@ async def rank_run(
     prices_estimated = (
         estimate_prices(ai, unpriced, PRICE_ESTIMATES_PER_RUN) if ai is not None else 0
     )
+    for v in venues.values():
+        analyse_venue(v, config, ai=ai if v.last_seen_run == run_id else None)
     social_stats = SocialStats(enabled=False)
     if config.settings.social.enabled:
         social_cache = cache or ResponseCache(config.resolve(config.settings.paths.cache_dir))

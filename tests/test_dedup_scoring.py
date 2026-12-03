@@ -212,6 +212,9 @@ def test_fuzzy_match_does_not_swallow_names_that_share_words(tmp_path: Path) -> 
     assert stats.created == 0  # the short name leads the long one: same place
     stats = reg.ingest([row("sethlui", "New menu: Jaan")], RUN, {"sethlui"})
     assert stats.created == 0  # news wording in front of the name is not another place
+    reg.ingest([row("sethlui", "Curry Fish Head")], RUN, {"sethlui"})
+    stats = reg.ingest([row("eatbook", "Curry Cafe")], RUN, {"eatbook"})
+    assert stats.created == 1  # "curry" is one word left of "Curry Cafe": too little to lead a match
 
     # a registry saved by the old rule: the swallowed name is an alias and would match exactly
     rice = next(v for v in reg.venues.values() if v.name == "Rice")

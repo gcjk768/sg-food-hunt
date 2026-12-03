@@ -45,7 +45,7 @@ from sgfoodhunt.scrapers.html import strip_news_wording
 log = logging.getLogger(__name__)
 
 
-def name_score(a: str, b: str) -> float:
+def name_score(a: str, b: str, names: tuple[str, str] | None = None) -> float:
     """Similarity (0-100) of two ``name_key`` strings.
 
     ``token_set_ratio`` scored 100 whenever every word of one name was in the other, and high
@@ -53,10 +53,21 @@ def name_score(a: str, b: str) -> float:
     Chicken Rice & Noodle", "Market Bistro" 50 hawker centres, one chicken rice stall the others.
     Now shared words count only when the short name leads the long one ("Jaan" / "Jaan by Kirk
     Westaway"); otherwise the names must be close as a whole, in any word order.
+
+    A one-word key can be all that is left of a longer name ("Curry Cafe" -> "curry", which took
+    "Curry Fish Head"). Given the two ``names``, such a key leads only before "at" / "by"
+    ("Cygnet Bar" / "Cygnet at QT") or if the full name leads too ("Nylon Coffee" / "Nylon
+    Coffee Roasters").
     """
     short, long_ = sorted((a, b), key=len)
     if short and long_.startswith(short + " "):
-        return 100.0
+        if " " in short or names is None or long_[len(short) + 1 :].startswith(("at ", "by ")):
+            return 100.0
+        full_short, full_long = sorted(
+            (name_key(n, keep_noise=True).removeprefix("the ") for n in names), key=len
+        )
+        if full_long.startswith(full_short + " "):
+            return 100.0
     return float(fuzz.token_sort_ratio(a, b))
 
 
@@ -206,7 +217,10 @@ class VenueRegistry:
                 venue.brand, venue.outlet = (brand if outlet else None), outlet
             key = name_key(venue.name)  # other places' names, merged in by the old fuzzy rule
             venue.aliases = [
-                a for a in venue.aliases if name_score(key, match_key(a)) >= self.fuzzy_threshold
+                a
+                for a in venue.aliases
+                if name_score(key, match_key(a), (venue.name, strip_news_wording(a) or a))
+                >= self.fuzzy_threshold
             ]
             if venue.website and urlsplit(venue.website).netloc in {
                 urlsplit(e.url or "").netloc for e in venue.evidence
@@ -256,7 +270,8 @@ class VenueRegistry:
     # -- matching ------------------------------------------------------------------------------
     def find(self, row: dict[str, Any]) -> tuple[str | None, str, float | None]:
         """Return (venue_id, method, score) for a raw row, or (None, "none", None)."""
-        key = match_key(row["name"])
+        name = strip_news_wording(row["name"]) or row["name"]
+        key = name_key(name)
         postal = row.get("postal_code")
         extra = row.get("extra") or {}
         place_id = (
@@ -284,8 +299,14 @@ class VenueRegistry:
         for vid, v in self.venues.items():
             if postal and v.postal_code and postal != v.postal_code:
                 continue
-            candidates = [name_key(v.name), *(name_key(a) for a in v.aliases)]
-            score = max(name_score(key, c) for c in candidates if c) if any(candidates) else 0
+            score = max(
+                (
+                    name_score(key, c, (name, n))
+                    for n in (v.name, *v.aliases)
+                    if (c := name_key(n))
+                ),
+                default=0,
+            )
             if score > best_score:
                 best_id, best_score = vid, float(score)
         if best_id and best_score >= self.fuzzy_threshold:
