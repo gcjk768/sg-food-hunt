@@ -5,7 +5,7 @@ Matching order (every step is logged when it merges two different raw names):
 1. Google place id (strongest anchor).
 2. Normalised name + postal code, exact.
 3. Phone number or booking link shared with an existing venue (renamed / relocated venues).
-4. Fuzzy name match (rapidfuzz ``token_set_ratio`` >= ``fuzzy_match_threshold``) when at least
+4. Fuzzy name match (:func:`name_score` >= ``fuzzy_match_threshold``) when at least
    one side has no postal code, or both share the same postal sector. Every fuzzy merge is written
    to ``merges.jsonl`` for review.
 
@@ -43,6 +43,27 @@ from sgfoodhunt.normalise.price import DOLLAR_RE as DOLLAR_SYMBOLS_RE
 from sgfoodhunt.scrapers.html import strip_news_wording
 
 log = logging.getLogger(__name__)
+
+
+def name_score(a: str, b: str) -> float:
+    """Similarity (0-100) of two ``name_key`` strings.
+
+    ``token_set_ratio`` scored 100 whenever every word of one name was in the other, and high
+    when two names only shared dish words. A venue called "Rice" swallowed "Hong Kong Soya Sauce
+    Chicken Rice & Noodle", "Market Bistro" 50 hawker centres, one chicken rice stall the others.
+    Now shared words count only when the short name leads the long one ("Jaan" / "Jaan by Kirk
+    Westaway"); otherwise the names must be close as a whole, in any word order.
+    """
+    short, long_ = sorted((a, b), key=len)
+    if short and long_.startswith(short + " "):
+        return 100.0
+    return float(fuzz.token_sort_ratio(a, b))
+
+
+def match_key(name: str) -> str:
+    """``name_key`` of a name without news wording, so "New menu: Marguerite" matches "Marguerite"."""
+    return name_key(strip_news_wording(name) or name)
+
 
 AMBIENCE_WORDS = {
     "romantic": ("romantic", "date night", "candlelit", "intimate"),
@@ -183,6 +204,10 @@ class VenueRegistry:
                 venue.name = clean
                 brand, outlet = split_brand_outlet(clean)
                 venue.brand, venue.outlet = (brand if outlet else None), outlet
+            key = name_key(venue.name)  # other places' names, merged in by the old fuzzy rule
+            venue.aliases = [
+                a for a in venue.aliases if name_score(key, match_key(a)) >= self.fuzzy_threshold
+            ]
             if venue.website and urlsplit(venue.website).netloc in {
                 urlsplit(e.url or "").netloc for e in venue.evidence
             }:  # saved before the blog scraper stopped taking the blog's own links
@@ -231,7 +256,7 @@ class VenueRegistry:
     # -- matching ------------------------------------------------------------------------------
     def find(self, row: dict[str, Any]) -> tuple[str | None, str, float | None]:
         """Return (venue_id, method, score) for a raw row, or (None, "none", None)."""
-        key = name_key(row["name"])
+        key = match_key(row["name"])
         postal = row.get("postal_code")
         extra = row.get("extra") or {}
         place_id = (
@@ -260,9 +285,7 @@ class VenueRegistry:
             if postal and v.postal_code and postal != v.postal_code:
                 continue
             candidates = [name_key(v.name), *(name_key(a) for a in v.aliases)]
-            score = (
-                max(fuzz.token_set_ratio(key, c) for c in candidates if c) if any(candidates) else 0
-            )
+            score = max(name_score(key, c) for c in candidates if c) if any(candidates) else 0
             if score > best_score:
                 best_id, best_score = vid, float(score)
         if best_id and best_score >= self.fuzzy_threshold:

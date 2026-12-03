@@ -55,6 +55,23 @@ async def test_blog_scraper_extracts_venues(make_scraper, fake_session: FakeSess
     assert not any("no article links" in w for w in result.warnings)
 
 
+async def test_blog_search_retries_with_the_querys_own_words(
+    make_scraper, fake_session: FakeSession
+) -> None:
+    scraper, _ = make_scraper(
+        "eatbook",
+        search_url="https://example-blog.test/?s={query}",
+        base_url="https://example-blog.test",
+    )
+    base = "https://example-blog.test"
+    fake_session.add(f"{base}/?s=best+romantic+cafes+Singapore", "<p>Sorry, no posts were found</p>")
+    fake_session.add(f"{base}/?s=romantic+cafes", fixture_text("blog_search.html"))
+    fake_session.add(f"{base}/best-romantic-cafes-singapore/", fixture_text("blog_article.html"))
+    result = await scraper.search(SearchQuery("cafes_date", "dating", "best romantic cafes Singapore", 2))
+    assert [c.name for c in result.candidates] == ["Tiong Bahru Bakery", "Keng Eng Kee Seafood"]
+    assert fake_session.calls.count(f"{base}/?s=romantic+cafes") == 1
+
+
 async def test_blog_scraper_respects_robots(make_scraper, fake_session: FakeSession) -> None:
     scraper, _ = make_scraper("sethlui", search_url="https://example-blog.test/private/?s={query}")
     result = await scraper.search(Q)

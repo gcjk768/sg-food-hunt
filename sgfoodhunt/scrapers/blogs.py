@@ -6,6 +6,7 @@ overrides via ``options``: ``article_pattern``, ``content_selectors``, ``max_art
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import ClassVar
 from urllib.parse import urlsplit
 
@@ -190,6 +191,18 @@ class ListicleBlogScraper(BaseScraper):
         soup, page = fetched
         result.pages.append(page)
         links = self.article_links(soup, search_url, query.text)
+        # A blog's search wants every word in the post: "best cafes for a date Singapore" finds
+        # nothing on Eatbook, "cafes" finds its listicles. Ask once more with only the query's own
+        # words (many queries share them, so the page is cached); relevance still uses the full query.
+        short = " ".join(
+            w for w in re.findall(r"[A-Za-z]+", query.text) if _stem(w.lower()) not in _STEMMED_GENERIC
+        )
+        if not links and short and short != query.text and not result.skipped_reason:
+            short_url = self.search_url(replace(query, text=short))
+            fetched = await self.fetch_soup(short_url, result)
+            if fetched is not None:
+                result.pages.append(fetched[1])
+                links = self.article_links(fetched[0], short_url, query.text)
         if not links:
             result.warnings.append(f"no article links found on {search_url}")
         for url in links:

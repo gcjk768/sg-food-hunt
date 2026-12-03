@@ -193,6 +193,37 @@ def test_fuzzy_requires_compatible_postal(tmp_path: Path) -> None:
     assert stats.attached == 1
 
 
+def test_fuzzy_match_does_not_swallow_names_that_share_words(tmp_path: Path) -> None:
+    path = tmp_path / "venues.json"
+    reg = VenueRegistry(path)
+    names = [
+        "Rice",
+        "Market Bistro",
+        "Ah Tai Hainanese Chicken Rice",
+        "Jaan",
+        "Hong Kong Soya Sauce Chicken Rice & Noodle",  # every word of "Rice" is in here
+        "Ghim Moh Road Market & Food Centre",
+        "Tian Tian Hainanese Chicken Rice",  # shares only the dish with Ah Tai
+    ]
+    for name in names:
+        reg.ingest([row("sethlui", name)], RUN, {"sethlui"})
+    assert sorted(v.name for v in reg.venues.values()) == sorted(names)
+    stats = reg.ingest([row("eatbook", "Jaan by Kirk Westaway")], RUN, {"eatbook"})
+    assert stats.created == 0  # the short name leads the long one: same place
+    stats = reg.ingest([row("sethlui", "New menu: Jaan")], RUN, {"sethlui"})
+    assert stats.created == 0  # news wording in front of the name is not another place
+
+    # a registry saved by the old rule: the swallowed name is an alias and would match exactly
+    rice = next(v for v in reg.venues.values() if v.name == "Rice")
+    rice.aliases.append("Loy Kee Best Chicken Rice")
+    reg.save()
+    reg = VenueRegistry(path)
+    assert reg.venues[rice.id].aliases == []
+    assert reg.ingest([row("sethlui", "Loy Kee Best Chicken Rice")], RUN, {"sethlui"}).created == 1
+    jaan = next(v for v in reg.venues.values() if v.name == "Jaan")
+    assert jaan.aliases == ["Jaan by Kirk Westaway", "New menu: Jaan"]  # both survive the reload
+
+
 def test_build_venues_writes_files(app_config: AppConfig, tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()

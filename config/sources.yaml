@@ -162,7 +162,7 @@ sources:
     name: Miss Tam Chiak
     kind: blog
     scraper: MissTamChiakScraper
-    enabled: true
+    enabled: false             # 2026-12-03: /?s= answers with the home page for every query (no search results in the HTML)
     priority: 42
     base_url: https://www.misstamchiak.com
     search_url: https://www.misstamchiak.com/?s={query}

@@ -70,7 +70,7 @@ async def test_collector_end_to_end(
     # 2 venues x 4 queries (the Chinese and "cosy" queries match no slug)
     assert stats["queries"] == 6 and stats["candidates"] == 8
     assert stats["candidates_by_source"] == {"sethlui": 8}
-    assert stats["requests"] == 7  # 6 searches + 1 relevant article; the rest are cache hits
+    assert stats["requests"] == 8  # 6 searches + 1 short-query retry ("cosy" finds no article) + 1 relevant article
     assert stats["cache_hits"] == 3
     assert run_store.candidate_counts(run.run_id) == {"sethlui": 8}
     rows = list(run_store.iter_candidates(run.run_id))
