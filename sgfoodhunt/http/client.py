@@ -12,7 +12,7 @@ import logging
 import random
 import time
 from collections.abc import Callable, MutableMapping
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
@@ -20,13 +20,22 @@ import httpx
 import requests
 
 from sgfoodhunt.config import HttpSettings
-from sgfoodhunt.http.cache import CachedResponse, CacheMiss, ResponseCache, cache_key
+from sgfoodhunt.http.cache import (
+    CachedResponse,
+    CacheMiss,
+    ResponseCache,
+    cache_key,
+    read_json,
+    write_json,
+)
 from sgfoodhunt.http.ratelimit import AsyncRpmLimiter, DomainRateLimiter
 from sgfoodhunt.http.robots import RobotsChecker
 
 log = logging.getLogger(__name__)
 
 RETRY_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
+BLOCK_COOLOFF = timedelta(days=7)  # a blocked host is left alone this long, then tried again
+BLOCK_AFTER = 3  # 403s in a row on one host (no success in between) before the host is parked
 
 
 class SessionLike(Protocol):
@@ -48,6 +57,10 @@ class FetchError(RuntimeError):
 class RobotsDisallowed(FetchError):
     def __init__(self, url: str) -> None:
         super().__init__(url, None, "disallowed by robots.txt")
+
+
+class SiteBlocked(FetchError):
+    """Raised without making a request: the host is in its cool-off, or the URL is gone (410)."""
 
 
 class FetchStats:
@@ -100,6 +113,48 @@ class PoliteClient:
             enabled=settings.respect_robots,
         )
         self.stats = FetchStats()
+        # Remembered refusals, kept next to the cache so they survive restarts:
+        # {"hosts": {host: retry-after ISO time}, "gone": [urls that answered 410]}
+        self._blocked_path = cache.dir / "blocked.json"
+        try:
+            self._blocked: dict[str, Any] = read_json(self._blocked_path)
+        except (OSError, ValueError):
+            self._blocked = {}
+        self._blocked.setdefault("hosts", {})
+        self._blocked.setdefault("gone", [])
+        self._forbidden_streak: dict[str, int] = {}
+
+    def _save_blocked(self) -> None:
+        try:
+            write_json(self._blocked_path, self._blocked)
+        except OSError as exc:  # best effort: the run goes on, the block is just not remembered
+            log.warning("could not save %s: %s", self._blocked_path, exc)
+
+    def _check_blocked(self, url: str, host: str) -> None:
+        if url in self._blocked["gone"]:
+            raise SiteBlocked(url, 410, "gone for good, skipped")
+        until = self._blocked["hosts"].get(host)
+        if until:
+            if datetime.fromisoformat(until) > _now():
+                raise SiteBlocked(url, None, f"{host} blocked until {until[:10]}, skipped")
+            del self._blocked["hosts"][host]  # cool-off over: try the site again
+            self._save_blocked()
+
+    def _block_host(self, host: str, status: int) -> None:
+        until = (_now() + BLOCK_COOLOFF).isoformat()
+        self._blocked["hosts"][host] = until
+        self._save_blocked()
+        log.warning("%s marked blocked (HTTP %s): no requests until %s", host, status, until[:10])
+
+    def _note_refusal(self, url: str, host: str, status: int) -> None:
+        if status == 410:
+            self._blocked["gone"].append(url)
+            self._save_blocked()
+            log.info("410 gone, dropped for good: %s", url)
+        elif status == 403:
+            self._forbidden_streak[host] = self._forbidden_streak.get(host, 0) + 1
+            if self._forbidden_streak[host] >= BLOCK_AFTER:
+                self._block_host(host, status)
 
     def _fetch_robots(self, url: str) -> tuple[int, str]:
         if self.dry_run:
@@ -125,11 +180,12 @@ class PoliteClient:
             return cached
         if self.dry_run:
             raise CacheMiss(url)
+        host = urlsplit(url).netloc
+        self._check_blocked(url, host)
         if not self.robots.allowed(url):
             self.stats.robots_denied += 1
             raise RobotsDisallowed(url)
         ttl = ttl or timedelta(hours=self.settings.default_cache_ttl_hours)
-        host = urlsplit(url).netloc
         last_exc: Exception | None = None
         for attempt in range(self.settings.max_retries + 1):
             self.limiter.wait(host)
@@ -148,7 +204,9 @@ class PoliteClient:
                     log.warning("GET %s -> %s, attempt %d", url, resp.status_code, attempt + 1)
                 else:
                     if resp.status_code >= 400:
+                        self._note_refusal(url, host, resp.status_code)
                         raise FetchError(url, resp.status_code, "request failed")
+                    self._forbidden_streak.pop(host, None)
                     body = resp.content
                     ctype = resp.headers.get("Content-Type")
                     self.cache.put(key, url, "GET", resp.status_code, body, ctype, ttl)
@@ -171,12 +229,12 @@ class PoliteClient:
                         self.settings.backoff_max_seconds,
                     )
                 )
+        if getattr(last_exc, "status", None) == 429:  # still rate limited after every retry
+            self._block_host(host, 429)
         raise FetchError(url, getattr(last_exc, "status", None), f"gave up: {last_exc}")
 
 
-def _now() -> Any:
-    from datetime import UTC, datetime
-
+def _now() -> datetime:
     return datetime.now(UTC)
 
 

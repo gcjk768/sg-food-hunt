@@ -8,7 +8,13 @@ import pytest
 
 from sgfoodhunt.config import HttpSettings
 from sgfoodhunt.http.cache import CacheMiss, ResponseCache, cache_key
-from sgfoodhunt.http.client import AsyncApiClient, FetchError, PoliteClient, RobotsDisallowed
+from sgfoodhunt.http.client import (
+    AsyncApiClient,
+    FetchError,
+    PoliteClient,
+    RobotsDisallowed,
+    SiteBlocked,
+)
 from sgfoodhunt.http.ratelimit import DomainRateLimiter
 from sgfoodhunt.http.robots import RobotsChecker
 from tests.conftest import FakeResponse, FakeSession
@@ -133,6 +139,47 @@ def test_polite_client_404_is_not_retried(
     with pytest.raises(FetchError):
         polite_client.get("https://example-blog.test/missing")
     assert fake_session.calls.count("https://example-blog.test/missing") == 1
+
+
+def test_403_host_cools_off_and_410_url_is_dropped(
+    http_settings: HttpSettings,
+    cache: ResponseCache,
+    fake_session: FakeSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    base = "https://example-blog.test"
+    fake_session.add(f"{base}/search*", "no", status=403)
+    fake_session.add(f"{base}/old", "gone", status=410)
+    fake_session.add(f"{base}/ok", "fine")
+    client = PoliteClient(http_settings, cache, session=fake_session, sleep=lambda _s: None)
+
+    for _ in range(2):  # 410: one request, then never again
+        with pytest.raises(FetchError) as gone:
+            client.get(f"{base}/old")
+    assert isinstance(gone.value, SiteBlocked) and gone.value.status == 410
+    assert fake_session.calls.count(f"{base}/old") == 1
+
+    for i in range(3):  # three 403s in a row park the host
+        with pytest.raises(FetchError) as exc:
+            client.get(f"{base}/search?q={i}")
+        assert not isinstance(exc.value, SiteBlocked)
+    sent = len(fake_session.calls)
+
+    # a new client (the next daily run) reads the saved state and sends nothing
+    client = PoliteClient(http_settings, cache, session=fake_session, sleep=lambda _s: None)
+    for path in ("/search?q=9", "/ok", "/old"):
+        with pytest.raises(SiteBlocked):
+            client.get(base + path)
+    assert len(fake_session.calls) == sent
+
+    # after the cool-off the host is tried again; the 410 stays dropped
+    later = datetime.now(UTC) + timedelta(days=8)
+    monkeypatch.setattr("sgfoodhunt.http.client._now", lambda: later)
+    assert client.get(f"{base}/ok").text == "fine"
+    with pytest.raises(SiteBlocked):
+        client.get(f"{base}/old")
 
 
 def test_dry_run_serves_cache_only(

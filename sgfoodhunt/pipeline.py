@@ -163,7 +163,9 @@ class Collector:
                 )
                 continue
             self._record(run, result)
-            if result.skipped_reason and "robots" in result.skipped_reason:
+            if result.skipped_reason and (
+                "robots" in result.skipped_reason or "blocked" in result.skipped_reason
+            ):
                 self.stats.sources_skipped[source.key] = result.skipped_reason
                 break
 

@@ -22,7 +22,13 @@ from sgfoodhunt.ai.client import AiClient
 from sgfoodhunt.config import AppConfig, Source
 from sgfoodhunt.http.browser import BrowserFetcher, BrowserUnavailable
 from sgfoodhunt.http.cache import CachedResponse, CacheMiss
-from sgfoodhunt.http.client import AsyncApiClient, FetchError, PoliteClient, RobotsDisallowed
+from sgfoodhunt.http.client import (
+    AsyncApiClient,
+    FetchError,
+    PoliteClient,
+    RobotsDisallowed,
+    SiteBlocked,
+)
 from sgfoodhunt.models import ScrapeResult, SearchQuery, SourcePage, VenueCandidate
 from sgfoodhunt.scrapers.html import article_published_at, content_hash, page_title, soup_of
 
@@ -104,6 +110,10 @@ class BaseScraper(ABC):
         except BrowserUnavailable as exc:
             result.skipped_reason = str(exc)
             self.log.warning(result.skipped_reason)
+            return None
+        except SiteBlocked as exc:  # already logged once, when it was marked
+            if exc.status != 410:  # host in cool-off: the pipeline skips the rest of this source
+                result.skipped_reason = str(exc)
             return None
         except FetchError as exc:
             result.warnings.append(str(exc))
