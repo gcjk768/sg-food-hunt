@@ -74,7 +74,12 @@
     initMap();
     wireFilters();
     wireNear();
-    addEventListener("hashchange", route);
+    // motion kit: a list/tab/promos change gets the page-change transition; opening or closing a venue drawer does not
+    addEventListener("hashchange", (e) => {
+      const venue = (u) => (u.split("#")[1] || "").split("/")[2];
+      if (venue(e.oldURL) || venue(e.newURL) || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) route();
+      else document.startViewTransition(route);
+    });
     route();
     window.SGFH = D; // read by motion.js (totals, freshness)
     document.dispatchEvent(new Event("sgfh:ready"));

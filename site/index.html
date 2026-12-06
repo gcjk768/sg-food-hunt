@@ -15,11 +15,12 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="motion.css">
 </head>
 <body>
 <div class="glow" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="app">
-  <nav class="rail" aria-label="Site">
+  <nav class="rail" data-mk-nav aria-label="Site">
     <a class="brand" href="#"><span class="mark" aria-hidden="true"><i class="ph-fill ph-bowl-steam"></i></span><b>SG <br>Food <br>Hunt</b></a>
     <ul class="groups" id="groups" aria-label="Lists"></ul>
     <div class="rail-foot">
@@ -92,7 +93,7 @@
       <button type="button" class="ghost" id="near-change">Change</button>
       <button type="button" class="ghost" id="near-clear">Clear</button>
     </div>
-    <div class="filters" id="filters">
+    <div class="filters" id="filters" data-p>
       <label><input type="checkbox" id="f-worth"> Worth going only</label>
       <label>Region
         <select id="f-region"><option value="">Any</option><option>Central</option><option>East</option><option>North</option><option>North East</option><option>West</option></select>
@@ -119,7 +120,7 @@
     <ul class="deals" id="deals"></ul>
   </section>
 
-    <footer id="foot"></footer>
+    <footer id="foot" data-p></footer>
   </main>
 </div>
 
