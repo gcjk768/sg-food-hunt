@@ -39,4 +39,5 @@ body > :is(header, nav):first-child, [data-mk-nav] { view-transition-name: mk-na
 
 @keyframes mk-out { to { opacity: 0; transform: translateY(-18px) scale(0.985); } }
 @keyframes mk-in { from { opacity: 0; transform: translateY(36px) scale(0.985); } }
-@keyframes mk-rise { from { opacity: 0; transform: translateY(60px) scale(0.94); } }
+/* translate/scale, not transform: a block's own hover transform keeps working */
+@keyframes mk-rise { from { opacity: 0; translate: 0 60px; scale: 0.94; } }
