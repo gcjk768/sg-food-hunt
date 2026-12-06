@@ -59,7 +59,7 @@ def test_registry_matching_paths(tmp_path: Path) -> None:
             "Keng Eng Kee Seafood",
             source_ref="ChIJ_kek",
             postal_code="150124",
-            phone="<PHONE>",
+            phone="+65 6272 1038",
             address="124 Bukit Merah Lane 1, Singapore 150124",
             rating=4.3,
             review_count=2100,
@@ -94,7 +94,7 @@ def test_registry_matching_paths(tmp_path: Path) -> None:
             snippet="romantic? no, but family favourite",
             extra={"article_title": "Best zi char", "published_at": "2026-03-14"},
         ),
-        row("burpple", "KEK Seafood", phone="<PHONE>"),  # phone relink
+        row("burpple", "KEK Seafood", phone="+65 6272 1038"),  # phone relink
         row(
             "michelin",
             "Keng Eng Kee Seafood",
@@ -234,8 +234,8 @@ def test_build_venues_writes_files(app_config: AppConfig, tmp_path: Path) -> Non
     run_dir.mkdir()
     rows = [
         row("sethlui", "Cafe A", postal_code="160056"),
-        row("burpple", "Cafe A", phone="<PHONE>", postal_code="160056"),
-        row("eatbook", "Kafe A", phone="<PHONE>"),
+        row("burpple", "Cafe A", phone="+65 6220 3430", postal_code="160056"),
+        row("eatbook", "Kafe A", phone="+65 6220 3430"),
     ]
     registry, stats = build_venues(app_config, rows, RUN, run_dir)
     assert len(registry.venues) == 1 and stats.created == 1
@@ -395,8 +395,8 @@ def test_four_pax_bill_range_filter(app_config: AppConfig) -> None:
 
     cat = app_config.categories.get("restaurants_4pax")
     s, today = app_config.settings.scoring, date(2026, 10, 4)
-    assert cat.party_size == 4 and cat.hard_filters.bill_range_sgd == (100, 200)
-    reasons = {}
+    assert cat.party_size == 4 and cat.hard_filters.bill_range_sgd == (100.0, 200.0)
+    reasons: dict[int | None, Any] = {}
     for level in (1, 2, 3, 4, None):
         v = Venue(id=f"v{level}", name="V")
         v.price_level = level
@@ -582,7 +582,7 @@ def test_registry_drops_a_website_that_is_the_blogs_own_page(tmp_path: Path) -> 
     from sgfoodhunt.http.cache import write_json
 
     blog = "https://blog.test/new-restaurants/"
-    rows = [
+    rows: list[dict[str, Any]] = [
         {"id": "v1", "name": "Centro", "website": "https://blog.test/outdoor-cinemas/"},
         {"id": "v2", "name": "Other", "website": "https://other.test/"},
     ]

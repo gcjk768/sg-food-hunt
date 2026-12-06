@@ -158,7 +158,7 @@ def test_site_reads_ranked_venues_missing_from_the_run(
 def test_michelin_tabs_per_star_level(app_config: AppConfig, run_store: RunStore) -> None:
     v3, v2, vs = _venue("a", "Odette"), _venue("b", "Jaan"), _venue("c", "Candlenut")
     v3["michelin"], v2["michelin"], vs["michelin"] = "3 Stars", "2 Stars", "Star"
-    scores = {
+    scores: dict[str, list[dict[str, object]]] = {
         "michelin_stars": [
             {
                 "venue_id": vid,

@@ -20,7 +20,8 @@ class FakeAi:
     """Stands in for AiClient: records calls, answers with a canned reply."""
 
     def __init__(self, promos: list[dict[str, Any]], enabled: bool = True) -> None:
-        self.promos, self.enabled, self.calls = promos, enabled, []
+        self.promos, self.enabled = promos, enabled
+        self.calls: list[Any] = []
 
     def task_enabled(self, task: str) -> bool:
         return self.enabled
