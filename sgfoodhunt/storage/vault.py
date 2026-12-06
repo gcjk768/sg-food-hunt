@@ -43,7 +43,9 @@ class Vault:
             (self.root / sub).mkdir(parents=True, exist_ok=True)
         # Flat Activity/YYYY-MM-DD*.md notes (layout before 2026-10-15) move into Activity/YYYY/MM/.
         # Move only, never delete; an existing target is left alone.
-        for old in sorted((self.root / ACTIVITY).glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.md")):
+        for old in sorted(
+            (self.root / ACTIVITY).glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.md")
+        ):
             new = old.parent / old.name[:4] / old.name[5:7] / old.name
             new.parent.mkdir(parents=True, exist_ok=True)
             if not new.exists():

@@ -22,10 +22,13 @@ href="/singapore-restaurants/restaurant/madame">Madame</a></div>
 <ul class="content_thi"><li><span class="price"><b class="select-price">$$$</b>$$</span></li>
 <li>Bar</li><li>French</li><li>Duxton</li></ul></div></div></li></ul>"""
 
-SETHLUI = """<div class="elementor-widget-theme-post-content"><div class="elementor-widget-container">
+SETHLUI = (
+    """<div class="elementor-widget-theme-post-content"><div class="elementor-widget-container">
 <p>Long review text about the dim sum and the bao.</p>
-<h3>Lian Bang Fu Zhou: #01-42, Blk 643 Bukit Batok Central, Singapore 650643 | Tel: +65 """ """8866 9140 |
+<h3>Lian Bang Fu Zhou: #01-42, Blk 643 Bukit Batok Central, Singapore 650643 | Tel: +65 """
+    """8866 9140 |
 Opening hours: 6am – 8pm (Daily)</h3></div></div>"""
+)
 
 
 def test_burpple_2026_cards() -> None:

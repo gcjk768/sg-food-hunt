@@ -73,7 +73,9 @@ def log_activity(
             else f"---\ntags: [sgfoodhunt/activity]\nupdated: {when:%Y-%m-%d}\n---\n"
             f"# Activity {when:%Y-%m-%d}\n\n"
         )
-        with path.open("a", encoding="utf-8") as fh:  # umask 002 + gid 10 in the image -> 0664 root:admin
+        with path.open(
+            "a", encoding="utf-8"
+        ) as fh:  # umask 002 + gid 10 in the image -> 0664 root:admin
             fh.write(head + activity_line(emoji, what, detail, link, when) + "\n")
     except Exception as exc:
         log.warning("vault activity log skipped: %s", exc)

@@ -214,7 +214,9 @@ def test_fuzzy_match_does_not_swallow_names_that_share_words(tmp_path: Path) -> 
     assert stats.created == 0  # news wording in front of the name is not another place
     reg.ingest([row("sethlui", "Curry Fish Head")], RUN, {"sethlui"})
     stats = reg.ingest([row("eatbook", "Curry Cafe")], RUN, {"eatbook"})
-    assert stats.created == 1  # "curry" is one word left of "Curry Cafe": too little to lead a match
+    assert (
+        stats.created == 1
+    )  # "curry" is one word left of "Curry Cafe": too little to lead a match
 
     # a registry saved by the old rule: the swallowed name is an alias and would match exactly
     rice = next(v for v in reg.venues.values() if v.name == "Rice")
@@ -540,7 +542,11 @@ def test_not_a_place_and_hotel_guards(app_config: AppConfig) -> None:
     for bad in ("(CLOSED) Error 404", "Far East Plaza", "1", "North Singapore"):
         assert reason(bad) == "not a place to eat"
     # section headings of a one-venue article, saved as venues
-    for bad in ("What to order at Five Star Dim Sum", "How to get there?", "Guide to the best cafes"):
+    for bad in (
+        "What to order at Five Star Dim Sum",
+        "How to get there?",
+        "Guide to the best cafes",
+    ):
         assert reason(bad) == "not a place to eat"
     for good in ("What The Fish", "Where's The Pig", "Five Star Dim Sum"):
         assert reason(good) is None

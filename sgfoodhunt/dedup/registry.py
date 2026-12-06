@@ -300,11 +300,7 @@ class VenueRegistry:
             if postal and v.postal_code and postal != v.postal_code:
                 continue
             score = max(
-                (
-                    name_score(key, c, (name, n))
-                    for n in (v.name, *v.aliases)
-                    if (c := name_key(n))
-                ),
+                (name_score(key, c, (name, n)) for n in (v.name, *v.aliases) if (c := name_key(n))),
                 default=0,
             )
             if score > best_score:

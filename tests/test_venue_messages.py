@@ -230,7 +230,9 @@ def test_blog_links_must_match_query_and_be_food() -> None:
     assert not relevant_article("https://sethlui.com/phuket-best-restaurants-guide/", q)
     # a region-wide round-up (Hong Kong, Tokyo, Macau) is not a Singapore list
     star = "Michelin star restaurants Singapore"
-    assert not relevant_article("https://sethlui.com/affordable-michelin-star-restaurants-asia/", star)
+    assert not relevant_article(
+        "https://sethlui.com/affordable-michelin-star-restaurants-asia/", star
+    )
     assert relevant_article("https://sethlui.com/michelin-star-singapore-restaurants-2016/", star)
     assert relevant_article("https://eatbook.sg/pan-asian-restaurants/", "pan asian restaurants")
     assert not relevant_article(

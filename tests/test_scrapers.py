@@ -64,10 +64,14 @@ async def test_blog_search_retries_with_the_querys_own_words(
         base_url="https://example-blog.test",
     )
     base = "https://example-blog.test"
-    fake_session.add(f"{base}/?s=best+romantic+cafes+Singapore", "<p>Sorry, no posts were found</p>")
+    fake_session.add(
+        f"{base}/?s=best+romantic+cafes+Singapore", "<p>Sorry, no posts were found</p>"
+    )
     fake_session.add(f"{base}/?s=romantic+cafes", fixture_text("blog_search.html"))
     fake_session.add(f"{base}/best-romantic-cafes-singapore/", fixture_text("blog_article.html"))
-    result = await scraper.search(SearchQuery("cafes_date", "dating", "best romantic cafes Singapore", 2))
+    result = await scraper.search(
+        SearchQuery("cafes_date", "dating", "best romantic cafes Singapore", 2)
+    )
     assert [c.name for c in result.candidates] == ["Tiong Bahru Bakery", "Keng Eng Kee Seafood"]
     assert fake_session.calls.count(f"{base}/?s=romantic+cafes") == 1
 

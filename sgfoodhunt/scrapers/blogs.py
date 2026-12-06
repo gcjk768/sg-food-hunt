@@ -195,7 +195,9 @@ class ListicleBlogScraper(BaseScraper):
         # nothing on Eatbook, "cafes" finds its listicles. Ask once more with only the query's own
         # words (many queries share them, so the page is cached); relevance still uses the full query.
         short = " ".join(
-            w for w in re.findall(r"[A-Za-z]+", query.text) if _stem(w.lower()) not in _STEMMED_GENERIC
+            w
+            for w in re.findall(r"[A-Za-z]+", query.text)
+            if _stem(w.lower()) not in _STEMMED_GENERIC
         )
         if not links and short and short != query.text and not result.skipped_reason:
             short_url = self.search_url(replace(query, text=short))
