@@ -311,8 +311,6 @@ input, select { font: inherit; color: inherit; }
 .rows > li:nth-child(5n+4) { --c: var(--pink); --c-ink: var(--block-ink); }
 .rows > li:nth-child(5n+5) { --c: var(--kaya); --c-ink: var(--block-ink); }
 .rows > li:has(.row[data-rank="1"]), .rows > li:has(.row[data-rank="2"]), .rows > li:has(.row[data-rank="3"]) { grid-column: 1 / -1; }
-.js .rows > li:not(.in) { opacity: 0; transform: translateY(28px) rotate(1.6deg) scale(0.97); }
-.js .rows > li { transition: opacity 0.6s var(--ease), transform 0.7s var(--spring); }
 .row {
   position: relative; z-index: 1; flex: 1; width: 100%; isolation: isolate;
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "rank side" "body body"; gap: 0.7rem 0.8rem; align-content: start; align-items: start;
@@ -376,8 +374,6 @@ input, select { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------ promos view */
 .deals { list-style: none; margin: 0; padding: 0 8px 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1.2rem 1rem; }
-.deals li { animation: pop 0.6s var(--spring) backwards; }
-.deals li:nth-child(2) { animation-delay: 0.06s; } .deals li:nth-child(3) { animation-delay: 0.12s; } .deals li:nth-child(n+4) { animation-delay: 0.18s; }
 .deals li:nth-child(3n+1) .deal { background: var(--pink); } .deals li:nth-child(3n+2) .deal { background: var(--kaya); } .deals li:nth-child(3n+3) .deal { background: var(--mint); }
 .deal { width: 100%; height: 100%; padding: 1rem 1.1rem; border-radius: 20px; border: 2px solid var(--edge); color: var(--block-ink); box-shadow: 5px 5px 0 var(--sh); display: grid; gap: 0.3rem; text-align: left; transition: transform 0.3s var(--spring), box-shadow 0.3s var(--spring); }
 .deal:hover { transform: translate(-3px, -3px) rotate(-0.8deg); box-shadow: 8px 8px 0 var(--sh); }
@@ -579,5 +575,4 @@ footer code { font-family: var(--mono); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .js .rows > li:not(.in) { opacity: 1; transform: none; }
 }

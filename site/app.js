@@ -256,7 +256,7 @@
       v.buffet ? `<span class="badge">Buffet</span>` : "",
       v.halal ? `<span class="badge">Halal</span>` : "",
     ].filter(Boolean).join("");
-    return `<li><button type="button" class="row" style="--i:${Math.min(i, 20)}" data-v="${esc(v.id)}" data-rank="${r ?? ""}">` +
+    return `<li data-p><button type="button" class="row" style="--i:${Math.min(i, 20)}" data-v="${esc(v.id)}" data-rank="${r ?? ""}">` +
       `<span class="rank">${r ?? "·"}${rankLabel}</span>` +
       `<span><h3 class="name">${esc(v.name)}${v.name_zh ? `<span class="zh">${esc(v.name_zh)}</span>` : ""}</h3>` +
       `<div class="meta">${meta}</div>` +
@@ -524,7 +524,7 @@
     const deals = Object.values(D.venues).filter((v) => v.promo).sort((a, b) => a.name.localeCompare(b.name));
     $("promos-count").textContent = deals.length ? `${deals.length} deals${D.promos.found_at ? `, found ${fmtDate(D.promos.found_at)}` : ""}` : "";
     $("deals").innerHTML = deals.length ? deals.map((v) =>
-      `<li><button type="button" class="deal" data-v="${esc(v.id)}"><b>${esc(v.name)}</b><span class="what"><i class="ph ph-${v.promo.festive ? "tree-evergreen" : "gift"}"></i> ${esc(v.promo.deal)}</span>` +
+      `<li data-p><button type="button" class="deal" data-v="${esc(v.id)}"><b>${esc(v.name)}</b><span class="what"><i class="ph ph-${v.promo.festive ? "tree-evergreen" : "gift"}"></i> ${esc(v.promo.deal)}</span>` +
       `<small>${v.promo.ends ? `Until ${esc(v.promo.ends)}` : "End date not stated"}${v.mrt ? ` · ${esc(v.mrt)} MRT` : ""}</small></button></li>`).join("") :
       `<li class="empty"><b>No current deals</b>The weekly search found nothing for the places on these lists. It runs again after the next weekly search.</li>`;
     $("deals").querySelectorAll("button").forEach((b) => b.onclick = () => openVenue(b.dataset.v));

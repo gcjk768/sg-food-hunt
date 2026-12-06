@@ -20,7 +20,10 @@
     btn.onclick = () => {
       const t = root.dataset.theme === "dark" ? "light" : "dark";
       const go = () => { apply(t); try { localStorage.setItem(KEY, t); } catch (_) { /* private mode */ } };
-      if (!still && document.startViewTransition) document.startViewTransition(go); else go();
+      if (!still && document.startViewTransition) {   // plain crossfade: html.theme-swap (index.html) cancels the kit's lift for this transition
+        root.classList.add("theme-swap");
+        document.startViewTransition(go).finished.finally(() => root.classList.remove("theme-swap"));
+      } else go();
     };
   }
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
@@ -136,47 +139,24 @@
   document.addEventListener("sgfh:ready", boot);
   boot();
 
-  // ------------------------------------------------------------ 4. venue cards: entrance as they scroll into view, glide when filters move them
+  // ------------------------------------------------------------ 4. venue cards: they rise in with the scroll (data-p, motion.css); here they only glide when filters move them
   const rows = $("rows");
   if (rows) {
     const pos = new Map();    // venue id -> {x, y} inside #rows after the last render
-    let queue = [], timer = 0;
-    const flush = () => {
-      timer = 0;
-      queue.sort((a, b) => a.top - b.top || a.left - b.left);
-      queue.forEach((q, i) => {
-        q.li.style.transitionDelay = Math.min(i, 8) * 70 + "ms";
-        q.li.classList.add("in");
-        setTimeout(() => (q.li.style.transitionDelay = ""), 1200);
-      });
-      queue = [];
-    };
-    const io = new IntersectionObserver((es) => {
-      for (const e of es) {
-        if (!e.isIntersecting) continue;
-        io.unobserve(e.target);
-        queue.push({ li: e.target, top: Math.round(e.boundingClientRect.top / 40), left: e.boundingClientRect.left });
-      }
-      if (queue.length && !timer) timer = setTimeout(flush, 30);
-    }, { rootMargin: "0px 0px -6% 0px" });
-
     const run = () => {
       const next = new Map();
-      const lis = [...rows.children].filter((li) => li.tagName === "LI");
-      lis.forEach((li) => {
+      [...rows.children].forEach((li) => {
         const id = li.firstElementChild?.dataset?.v;
-        if (!id) { li.classList.add("in"); return; }
+        if (!id) return;
         const p = { x: li.offsetLeft, y: li.offsetTop };
         next.set(id, p);
-        if (li.classList.contains("in") || li.dataset.seen) return;
+        if (li.dataset.seen) return;
         li.dataset.seen = "1";
         const old = pos.get(id);
         if (old && !still) {            // the card was already on screen: glide from where it was
-          li.classList.add("in");
           const dx = old.x - p.x, dy = old.y - p.y;
           if (dx || dy) li.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
-        } else if (still) li.classList.add("in");
-        else io.observe(li);
+        }
       });
       pos.clear(); next.forEach((v, k) => pos.set(k, v));
     };
