@@ -54,6 +54,7 @@ services:
   food-site:
     image: nginx:1.27-alpine
     container_name: food-site
+    mem_limit: 64m              # a runaway process cannot starve the NAS (2026-12-06)
     ports:
       - "8783:80"
     volumes:
