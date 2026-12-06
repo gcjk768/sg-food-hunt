@@ -80,6 +80,7 @@ services:
     image: tailscale/tailscale:stable
     pull_policy: always
     container_name: foodhunt-public
+    mem_limit: 256m              # a runaway process cannot starve the NAS (2026-12-06)
     hostname: foodhunt
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_FOODHUNT:-}
