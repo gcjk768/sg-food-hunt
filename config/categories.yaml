@@ -53,7 +53,7 @@ categories:
     hard_filters: {open_weekends: true}
 
   - key: restaurants_date
-    enabled: false   # only cafes and zi char are on (the owner, 2026-10-04); set true to bring it back
+    digest_only: true   # date lists switched on 2026-12-27 (the owner): website only (Date night and Cafes tabs), no Telegram cards
     display_name: Best restaurants for a date
     group: dating
     party_size: 2
@@ -162,7 +162,7 @@ categories:
     hard_filters: {open_weekends: true}
 
   - key: rooftop_waterfront_date
-    enabled: false   # only cafes and zi char are on (the owner, 2026-10-04); set true to bring it back
+    digest_only: true   # date lists switched on 2026-12-27 (the owner): website only (Date night and Cafes tabs), no Telegram cards
     display_name: Best rooftop or waterfront bars and restaurants for a date
     group: dating
     party_size: 2
@@ -227,7 +227,7 @@ categories:
     hard_filters: {}
 
   - key: hightea_dessert_date
-    enabled: false   # only cafes and zi char are on (the owner, 2026-10-04); set true to bring it back
+    digest_only: true   # date lists switched on 2026-12-27 (the owner): website only (Date night and Cafes tabs), no Telegram cards
     display_name: Best high tea or dessert cafes for a date
     group: dating
     party_size: 2
