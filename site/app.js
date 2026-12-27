@@ -77,8 +77,14 @@
     // motion kit: a list/tab/promos change gets the page-change transition; opening or closing a venue drawer does not
     addEventListener("hashchange", (e) => {
       const venue = (u) => (u.split("#")[1] || "").split("/")[2];
-      if (venue(e.oldURL) || venue(e.newURL) || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) route();
-      else document.startViewTransition(route);
+      route();
+      if (venue(e.oldURL) || venue(e.newURL) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      // Page change: the new list rises in on its own. document.startViewTransition snapshots the whole
+      // page (map included) and was 60% of the freeze on every list switch (302 ms against 121 ms at
+      // phone speed, measured 2026-12-27), then played for 0.8 s before the list could be used.
+      $(state.view === "promos" ? "promos-view" : "list-view").animate(
+        [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
+        { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
     });
     route();
     window.SGFH = D; // read by motion.js (totals, freshness)
@@ -130,7 +136,16 @@
     Italian: "pizza", French: "bread", Spanish: "sun", Mexican: "avocado",
     "Mediterranean & Middle Eastern": "globe-hemisphere-west", Western: "hamburger", Seafood: "shrimp", Desserts: "cake",
   };
+  let groupsBy = null; // the mode the sidebar was last built for
   function renderGroups() {
+    // Same mode as last time: only the pressed button changes. Rebuilding the whole sidebar on every
+    // list switch re-counted every list and restyled the page (part of the lag on phones, 2026-12-27).
+    if (groupsBy === state.by) {
+      $("groups").querySelectorAll("button[data-g]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.g === state.group && state.view === "list")));
+      return;
+    }
+    groupsBy = state.by;
     const modes = D.groups.some((g) => g.by === "cuisine")
       ? `<li class="by" role="group" aria-label="Browse by">` + [["category", "Category"], ["cuisine", "Cuisine"]].map(([m, label]) =>
         `<button type="button" data-by="${m}" aria-pressed="${state.by === m}">${label}</button>`).join("") + `</li>`
@@ -297,7 +312,7 @@
     // list switch, filter and keystroke rebuild and re-composite hundreds of layers (the lag on phones).
     // tolerance widens the tap target. ponytail: no pop-in or ping animation on canvas pins.
     pins = L.canvas({ padding: 0.5, tolerance: 6 });
-    new MutationObserver(() => { const c = pinColours(); for (const m of Object.values(markers)) m.setStyle({ fillColor: m.worth ? c.worth : c.dim }); })
+    new MutationObserver(() => { pinC = null; const c = pinColours(); for (const m of Object.values(markers)) m.setStyle({ fillColor: m.worth ? c.worth : c.dim }); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     map.on("click", (e) => {
       if (state.picking) return setNear(e.latlng.lat, e.latlng.lng, "the spot you tapped");
@@ -386,9 +401,13 @@
   }
   const PIN = { radius: 7, weight: 2.5, color: "#15123b", fillOpacity: 1, bubblingMouseEvents: false };
   const HOVER = matchMedia("(hover: hover)").matches;
+  // Read once per theme: getComputedStyle in the middle of a render makes the browser restyle the
+  // whole page on the spot (about a third of each list switch on a phone, measured 2026-12-27).
+  let pinC = null;
   const pinColours = () => {
+    if (pinC) return pinC;
     const cs = getComputedStyle(document.documentElement);
-    return { worth: cs.getPropertyValue("--accent").trim(), dim: "#9a95b8", hot: cs.getPropertyValue("--kaya").trim() };
+    return (pinC = { worth: cs.getPropertyValue("--accent").trim(), dim: "#9a95b8", hot: cs.getPropertyValue("--kaya").trim() });
   };
   function renderMarkers(venues) {
     // same places as last time (Show more, a re-render): keep the pins and the map where the user left it

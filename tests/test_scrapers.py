@@ -433,3 +433,17 @@ async def test_blog_scraper_skips_the_blogs_own_links(
     assert (
         result.candidates[0].name == "Tiong Bahru Bakery" and result.candidates[0].website is None
     )
+
+
+def test_overseas_guides_are_not_opened_for_singapore_lists() -> None:
+    from sgfoodhunt.scrapers.blogs import relevant_article
+
+    q = "best rooftop bars Singapore date"
+    assert relevant_article("https://thesmartlocal.com/read/rooftop-bars-singapore/", q)
+    assert not relevant_article("https://thesmartlocal.com/read/rooftop-bars-melbourne/", q)
+    assert not relevant_article("https://thesmartlocal.com/read/cafes-in-jeju/", "best cafes for a date Singapore")
+    # a place name that is also a food word must not drop a Singapore shop
+    assert relevant_article(
+        "https://sethlui.com/icenoie-hokkaido-1-for-1-soft-serve-gelato-singapore-march-2020/",
+        "best soft serve Singapore",
+    )

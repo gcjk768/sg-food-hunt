@@ -25,7 +25,8 @@ def _write_run(root: Path, run_id: str, scores: dict[str, Any], venues: list[Any
 
 def test_one_message_per_new_top_pick(tmp_path: Path) -> None:
     config = load_config(CONFIG)
-    cat_a, cat_b = [c.key for c in config.categories.categories[:2]]
+    # two lists that send cards (website-only lists, digest_only, never do)
+    cat_a, cat_b = [c.key for c in config.categories.categories if not c.digest_only][:2]
     venues = [{"id": f"v{i}", "name": f"Venue {i}", "evidence": []} for i in range(5)]
 
     def s(vid: str, rank: int) -> dict[str, Any]:
@@ -143,6 +144,14 @@ def test_only_chosen_categories_are_on(monkeypatch) -> None:  # type: ignore[no-
         "michelin_stars",
         "michelin_bib",
         "fine_dining",
+        # date and occasion lists, website only (2026-12-27)
+        "restaurants_date",
+        "rooftop_waterfront_date",
+        "hightea_dessert_date",
+        "dates",
+        "occasion_valentines",
+        "occasion_anniversary",
+        "occasion_birthday",
     }
 
 

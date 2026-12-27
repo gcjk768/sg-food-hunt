@@ -31,7 +31,11 @@ FOOD_SLUG_RE = re.compile(
 #: guides to other cities (same blogs cover JB, Bali, Phuket...) and region-wide round-ups
 OVERSEAS_SLUG_RE = re.compile(
     r"(?:^|[-/])(?:asia|johor|jb|malaysia|kuala-lumpur|kl|penang|melaka|malacca|batam|bintan|bali|"
-    r"seminyak|phuket|bangkok|thailand|hong-kong|taipei|taiwan|tokyo|osaka|japan|seoul|korea)"
+    r"seminyak|phuket|bangkok|thailand|hong-kong|taipei|taiwan|tokyo|osaka|japan|seoul|korea|"
+    # 2026-12-27: the date searches (rooftop bars, dessert cafes) brought in Australian and Jeju guides.
+    # Only place names that are not also a food or brand word here ("hokkaido" would drop Singapore shops).
+    r"melbourne|sydney|australia|perth|brisbane|gold-coast|auckland|new-zealand|da-nang|manila|"
+    r"philippines|jakarta|chiang-mai|langkawi|genting|busan|jeju)"
     r"(?=[-/]|$)"
 )
 #: query words too generic to show an article matches the query

@@ -75,8 +75,13 @@ GROUPS: list[tuple[str, str, str, list[str]]] = [
             "family_occasion",
         ],
     ),
-    ("date", "Date night", "heart", ["restaurants_date", "rooftop_waterfront_date"]),
-    ("occasion", "Special occasions", "confetti", ["occasion_4pax"]),
+    ("date", "Dates", "heart", ["dates", "restaurants_date", "rooftop_waterfront_date"]),
+    (
+        "occasion",
+        "Special occasions",
+        "confetti",
+        ["occasion_4pax", "occasion_valentines", "occasion_anniversary", "occasion_birthday"],
+    ),
     ("new", "New openings", "sparkle", ["new_cafes", "new_zichar", "new_restaurants"]),
     ("izakaya", "Izakaya", "beer-stein", ["izakaya"]),
 ]

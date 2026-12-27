@@ -8,7 +8,7 @@ from pathlib import Path
 from sgfoodhunt.config import AppConfig, Secrets
 from sgfoodhunt.enrich.geocode import onemap_state, onemap_token
 from sgfoodhunt.http.cache import read_json, write_json
-from sgfoodhunt.site import _cuisines, build_site
+from sgfoodhunt.site import GROUPS, _cuisines, build_site
 from sgfoodhunt.storage.runs import RunStore
 from tests.test_stage5 import _scores, _venue, _write_run
 
@@ -309,3 +309,14 @@ def test_site_row_marks_an_estimated_price(app_config: AppConfig) -> None:
         None,
     )
     assert unknown["price_level"] is None and unknown["price_est"] is False
+
+
+def test_dates_and_occasion_lists_have_a_place_on_the_site(app_config: AppConfig) -> None:
+    """Every date and occasion list in categories.yaml sits in a website group, the new ones first."""
+    groups = {key: cats for key, _label, _icon, cats in GROUPS}
+    assert groups["date"][0] == "dates"
+    assert {"occasion_valentines", "occasion_anniversary", "occasion_birthday"} <= set(groups["occasion"])
+    for key in ("dates", "occasion_valentines", "occasion_anniversary", "occasion_birthday"):
+        cat = app_config.categories.get(key)
+        assert cat.digest_only and cat.party_size == 2  # website only, a table for two
+    assert {"restaurants_date", "rooftop_waterfront_date"} <= set(app_config.categories.get("dates").pool_from)

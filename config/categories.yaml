@@ -359,6 +359,72 @@ categories:
     weights: {keyword_match: 0.25, michelin: 0.20, food: 0.20, service: 0.15, ambience: 0.10, value: 0.0}
     hard_filters: {price_levels: [3, 4]}
 
+  # --- Dates and occasions for two (website only, added 2026-12-27 for the owner).
+  # Dates: one list of restaurants worth taking a date to. It ranks everything the two date searches
+  # found (pool_from) plus its own, on food and ambience first, then the view and mood words.
+  - key: dates
+    display_name: "Dates: good food with a vibe or a view"
+    group: dating
+    party_size: 2
+    digest_only: true
+    pool_from: [restaurants_date, rooftop_waterfront_date]
+    queries:
+      - "best date night restaurants Singapore"
+      - "romantic restaurants with a view Singapore"
+      - "restaurants with good vibes Singapore date"
+      - "riverside restaurants Singapore date night"
+      - "新加坡 约会 餐厅 推荐"
+    keywords: ["view", "skyline", "waterfront", "riverside", "rooftop", "sunset", "vibe", "ambience", "atmosphere", "candlelight", "intimate", "cosy"]
+    weights: {food: 0.25, ambience: 0.25, keyword_match: 0.15, rating: 0.15, recommendations: 0.15, service: 0.05, value: 0.0, weekend_open: 0.0}
+    hard_filters: {}
+
+  # Occasion lists: shown as tabs under Special occasions. Blogs publish these a few weeks before the
+  # day, so a list fills up (and changes) around its season.
+  - key: occasion_valentines
+    display_name: Valentine's Day
+    group: dating
+    party_size: 2
+    digest_only: true
+    queries:
+      - "Valentine's Day restaurants Singapore"
+      - "Valentine's Day dinner Singapore"
+      - "Valentine's Day set menu Singapore"
+      - "romantic Valentine's Day dining Singapore"
+      - "新加坡 情人节 餐厅"
+    keywords: ["valentine", "set menu", "romantic", "couple", "roses", "champagne"]
+    weights: {food: 0.20, ambience: 0.20, keyword_match: 0.15, service: 0.10, rating: 0.15, recommendations: 0.20, value: 0.0, weekend_open: 0.0}
+    hard_filters: {}
+
+  - key: occasion_anniversary
+    display_name: Anniversary or proposal
+    group: dating
+    party_size: 2
+    digest_only: true
+    queries:
+      - "anniversary dinner restaurants Singapore"
+      - "best restaurants for anniversary Singapore"
+      - "proposal restaurants Singapore"
+      - "private dining for two Singapore"
+      - "新加坡 纪念日 餐厅"
+    keywords: ["anniversary", "proposal", "private", "tasting menu", "view", "intimate", "celebrate"]
+    weights: {food: 0.20, ambience: 0.20, keyword_match: 0.15, service: 0.15, rating: 0.15, recommendations: 0.15, value: 0.0, weekend_open: 0.0}
+    hard_filters: {}
+
+  - key: occasion_birthday
+    display_name: Birthday dinner for two
+    group: dating
+    party_size: 2
+    digest_only: true
+    queries:
+      - "birthday dinner restaurants Singapore"
+      - "best restaurants for birthday celebration Singapore"
+      - "birthday treats restaurants Singapore"
+      - "restaurants with birthday cake Singapore"
+      - "新加坡 生日 餐厅"
+    keywords: ["birthday", "celebration", "cake", "complimentary", "surprise", "treat"]
+    weights: {food: 0.25, ambience: 0.15, keyword_match: 0.15, service: 0.10, rating: 0.15, recommendations: 0.20, value: 0.0, weekend_open: 0.0}
+    hard_filters: {}
+
   # --- "what's new" categories: recency matters more than review volume, so the rating weight
   # is lowered and recommendations (recent articles) raised. opened_within_months keeps only
   # venues whose earliest evidence (article date, first Google review, first seen by this tool)
