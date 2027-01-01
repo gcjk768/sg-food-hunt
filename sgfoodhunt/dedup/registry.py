@@ -4,7 +4,8 @@ Matching order (every step is logged when it merges two different raw names):
 
 1. Google place id (strongest anchor).
 2. Normalised name + postal code, exact.
-3. Phone number or booking link shared with an existing venue (renamed / relocated venues).
+3. Phone number shared with an existing venue whose name agrees (:func:`names_agree`: relocated
+   venues, a tagline or another spelling of the name), or a shared booking link.
 4. Fuzzy name match (:func:`name_score` >= ``fuzzy_match_threshold``) when at least
    one side has no postal code, or both share the same postal sector. Every fuzzy merge is written
    to ``merges.jsonl`` for review.
@@ -74,6 +75,29 @@ def name_score(a: str, b: str, names: tuple[str, str] | None = None) -> float:
 def match_key(name: str) -> str:
     """``name_key`` of a name without news wording, so "New menu: Marguerite" matches "Marguerite"."""
     return name_key(strip_news_wording(name) or name)
+
+
+# where a venue's own name ends: "X @ Mall", "X at Hotel", "X – tagline", "X (Hotel)", "X, Hotel"
+_NAME_LEAD_RE = re.compile(r"\s+(?:@|at|-|–|—|\||/)\s+|\s*[(（,]")
+
+
+def names_agree(a: str, b: str, threshold: float = 88) -> bool:
+    """Could the two names be one place? Backs up a shared phone number, which alone is not enough:
+    a hotel switchboard or a group hotline is shared by restaurants that are not the same place
+    (RISE became "Marina Bay Sands", PS.Cafe became Jypsy). Looks at each name's own part, before
+    an outlet or a tagline: every word of one is in the other, or the two are spelled almost alike
+    ("Bread Yard" / "Breadyard"), or one is the other's initials ("KEK" / "Keng Eng Kee")."""
+    wa, wb = (
+        match_key(_NAME_LEAD_RE.split(n.strip(" .·-"), maxsplit=1)[0] or n).split() for n in (a, b)
+    )
+    if not wa or not wb:
+        return False
+    if set(wa) <= set(wb) or set(wb) <= set(wa):
+        return True
+    ca, cb = "".join(wa), "".join(wb)
+    if fuzz.ratio(ca, cb) >= threshold:
+        return True
+    return any(len(c) >= 3 and c == "".join(w[0] for w in ws) for c, ws in ((ca, wb), (cb, wa)))
 
 
 AMBIENCE_WORDS = {
@@ -199,7 +223,7 @@ class VenueRegistry:
         self._next = 1
         self._by_place: dict[str, str] = {}
         self._by_key_postal: dict[tuple[str, str], str] = {}
-        self._by_phone: dict[str, str] = {}
+        self._by_phone: dict[str, list[str]] = {}  # a hotline is shared by several venues
         self._by_booking: dict[str, str] = {}
         self._by_key: dict[str, list[str]] = {}
         if self.path.exists():
@@ -263,7 +287,9 @@ class VenueRegistry:
             if venue.postal_code:
                 self._by_key_postal[(key, venue.postal_code)] = venue.id
         if venue.phone:
-            self._by_phone[venue.phone] = venue.id
+            shared = self._by_phone.setdefault(venue.phone, [])
+            if venue.id not in shared:
+                shared.append(venue.id)
         if venue.booking_url:
             self._by_booking[venue.booking_url] = venue.id
 
@@ -284,8 +310,10 @@ class VenueRegistry:
         if postal and (key, postal) in self._by_key_postal:
             return self._by_key_postal[(key, postal)], "name_postal", None
         phone = row.get("phone")
-        if phone and phone in self._by_phone:
-            return self._by_phone[phone], "phone", None
+        for vid in self._by_phone.get(phone, []) if phone else []:
+            v = self.venues[vid]
+            if any(names_agree(name, n, self.fuzzy_threshold) for n in (v.name, *v.aliases)):
+                return v.id, "phone", None
         booking = row.get("booking_url")
         if booking and booking in self._by_booking:
             return self._by_booking[booking], "booking_link", None
@@ -374,8 +402,6 @@ class VenueRegistry:
                 hours.late_night,
                 hours.ph_closed,
             )
-        if row.get("business_status"):
-            venue.business_status = row["business_status"]
         if row.get("michelin") and (not venue.michelin or row["michelin"] != "Selected"):
             venue.michelin = row["michelin"]
         if (
@@ -468,6 +494,15 @@ class VenueRegistry:
                     run_id=run_id,
                 )
             )
+        status = row.get("business_status")
+        if status and src in ("google_places", "google_reserve"):
+            venue.business_status, venue.closed_on = status, None
+        elif status:  # a blog's [Closed] marker: this outlet only, and no newer post lists it open
+            newest = max((e.published_at or "" for e in venue.evidence if e.url != url), default="")
+            if row.get("postal_code") == venue.postal_code and (published or "") >= newest:
+                venue.business_status, venue.closed_on = status, published or ""
+        elif venue.closed_on is not None and (published or "") > venue.closed_on:
+            venue.business_status = venue.closed_on = None
         dates = [e.published_at for e in venue.evidence if e.published_at]
         for rev in extra.get("reviews") or []:
             if rev.get("published_at"):
@@ -522,7 +557,7 @@ def prune_blog_evidence(registry: VenueRegistry, config: AppConfig) -> int:
     so articles an older scraper opened for every query (sidebar posts) kept putting hotels in the
     hawker list. Keeps the queries the article really matches, re-derives its categories from
     them, and drops evidence that matches none. Returns the number dropped."""
-    from sgfoodhunt.scrapers.blogs import relevant_article
+    from sgfoodhunt.scrapers.blogs import first_look, relevant_article
 
     blogs = {s.key for s in config.sources.sources if s.kind == "blog"}
     cats_of: dict[str, set[str]] = {}
@@ -538,7 +573,11 @@ def prune_blog_evidence(registry: VenueRegistry, config: AppConfig) -> int:
         kept = []
         for ev in venue.evidence:
             if ev.source_key in blogs and ev.url and ev.queries:
-                queries = [q for q in ev.queries if relevant_article(ev.url, q)]
+                queries = [
+                    q
+                    for q in ev.queries
+                    if relevant_article(ev.url, q) or first_look(ev.title, ev.url, q)
+                ]
                 if not queries:
                     dropped += 1
                     continue

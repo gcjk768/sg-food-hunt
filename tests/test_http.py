@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -250,3 +250,21 @@ async def test_async_api_client_non_retryable_error(
     with pytest.raises(FetchError) as exc:
         await client.request_json("GET", "https://api.test/forbidden")
     assert exc.value.status == 403
+
+
+def test_a_page_known_to_have_changed_is_read_again(
+    polite_client: PoliteClient, fake_session: FakeSession
+) -> None:
+    """A round-up republished under the same address: the feed's date is newer than our copy."""
+    url = "https://example-blog.test/new-cafes-singapore/"
+    fake_session.add(url, "<p>December</p>")
+    assert polite_client.get(url).text == "<p>December</p>"
+    fake_session.add(url, "<p>January</p>")
+    before, after = datetime.now(UTC) - timedelta(hours=1), datetime.now(UTC) + timedelta(hours=1)
+    assert polite_client.get(url, fresh_after=before).from_cache  # our copy is the newer one
+    assert polite_client.get(url, fresh_after=after).text == "<p>January</p>"
+    assert fake_session.calls.count(url) == 2
+    # the re-read fails: the copy we hold still counts
+    fake_session.add(url, "gone", status=404)
+    later = datetime.now(UTC) + timedelta(hours=2)
+    assert polite_client.get(url, fresh_after=later).text == "<p>January</p>"

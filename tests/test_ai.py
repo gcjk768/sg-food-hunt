@@ -366,3 +366,20 @@ def test_estimate_prices_batches_and_remembers_unknowns(cache: ResponseCache) ->
     down = AiClient(AiSettings(enabled=True), cache, runner=broken)
     assert estimate_prices(down, fresh, limit=25) == 0 and down.stats.calls == 1  # stops at once
     assert all(v.price_estimate is None for v in fresh)
+
+
+def test_a_web_search_call_gets_the_search_tool_and_nothing_else(
+    cache: ResponseCache, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--bare has no WebSearch: the promo search answered "none" for ten weeks without searching."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    seen: list[list[str]] = []
+
+    def runner(cmd: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"structured_output": {}}), "")
+
+    ai = AiClient(AiSettings(enabled=True), cache, runner=runner)
+    ai.ask("promo_search", "s", "p", {"type": "object"}, web=True)
+    assert "--bare" not in seen[0]
+    assert seen[0][seen[0].index("--tools") + 1] == "WebSearch"

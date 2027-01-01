@@ -12,7 +12,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import ClassVar
 from urllib.parse import quote_plus
 
@@ -87,17 +87,25 @@ class BaseScraper(ABC):
             raise ValueError(f"source {self.source.key} has no search_url")
         return self.source.search_url.format(query=quote_plus(query.text))
 
-    async def fetch(self, url: str, result: ScrapeResult) -> CachedResponse | None:
+    async def fetch(
+        self,
+        url: str,
+        result: ScrapeResult,
+        ttl: timedelta | None = None,
+        fresh_after: datetime | None = None,
+    ) -> CachedResponse | None:
         """Fetch a static page (or via browser when ``fetch: browser``), recording outcomes.
 
         Returns ``None`` when the page could not be fetched; the reason is recorded on ``result``.
+        ``fresh_after`` (static pages only): see :meth:`PoliteClient.get`.
         """
+        ttl = ttl or self.ctx.ttl
         fetcher: Callable[[str], CachedResponse]
         if self.source.fetch == "browser":
             browser = self.ctx.browser or BrowserFetcher(self.http)
-            fetcher = lambda u: browser.get(u, self.ctx.ttl)  # noqa: E731
+            fetcher = lambda u: browser.get(u, ttl)  # noqa: E731
         else:
-            fetcher = lambda u: self.http.get(u, ttl=self.ctx.ttl)  # noqa: E731
+            fetcher = lambda u: self.http.get(u, ttl=ttl, fresh_after=fresh_after)  # noqa: E731
         try:
             resp = await asyncio.to_thread(fetcher, url)
         except CacheMiss:
@@ -126,11 +134,12 @@ class BaseScraper(ABC):
         return resp
 
     async def fetch_soup(
-        self, url: str, result: ScrapeResult
+        self, url: str, result: ScrapeResult, fresh_after: datetime | None = None
     ) -> tuple[BeautifulSoup, SourcePage] | None:
-        resp = await self.fetch(url, result)
-        if resp is None:
-            return None
+        resp = await self.fetch(url, result, fresh_after=fresh_after)
+        return None if resp is None else self.read_page(url, resp)
+
+    def read_page(self, url: str, resp: CachedResponse) -> tuple[BeautifulSoup, SourcePage]:
         soup = soup_of(resp.body)
         page = SourcePage(
             source_key=self.source.key,

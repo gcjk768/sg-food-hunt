@@ -7,10 +7,22 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from sgfoodhunt.config import load_config
+from sgfoodhunt.config import AppConfig, load_config
+from sgfoodhunt.http.cache import read_json, write_json
 from sgfoodhunt.occasion import CATEGORY, occasion_message
-from sgfoodhunt.promos import BATCH, find_promos, promo_line, promo_message
+from sgfoodhunt.promos import (
+    BATCH,
+    PROMOS_FILE,
+    STATE_FILE,
+    due,
+    find_promos,
+    promo_line,
+    promo_message,
+    send_promos,
+)
+from sgfoodhunt.recheck import CLOSED_FILE, run_recheck
 from sgfoodhunt.storage.runs import RunStore
+from tests.test_stage5 import _scores, _venue, _write_run
 
 CONFIG = Path(__file__).resolve().parents[1] / "config"
 TODAY = date(2026, 10, 4)
@@ -91,3 +103,50 @@ def test_occasion_list_gets_the_promo_line(tmp_path: Path) -> None:
     text = occasion_message(config, RunStore(tmp_path), "r1", promos=promos)
     assert text is not None and "🎁 1-for-1 buffet" in text
     assert "🎁" not in (occasion_message(config, RunStore(tmp_path), "r1") or "")
+
+
+class SilentAi(FakeAi):
+    """Every call comes back empty-handed (API key capped, CLI down)."""
+
+    def ask(self, *a: Any, **kw: Any) -> Any:
+        self.calls.append((a, kw))
+        return None
+
+
+class ClosedAi(FakeAi):
+    def ask(self, *a: Any, **kw: Any) -> Any:
+        self.calls.append((a, kw))
+        return {"closed": self.promos}
+
+
+def test_a_search_with_no_answer_keeps_the_last_promos(
+    app_config: AppConfig, run_store: RunStore
+) -> None:
+    _write_run(run_store, "20260908T000000Z", [_venue("v1", "Alpha")], _scores([("v1", "Alpha")]))
+    data_dir = app_config.resolve(app_config.settings.paths.data_dir)
+    old = {"found_at": "2026-09-01T00:00:00+00:00", "promos": {"Alpha": p("Alpha")}}
+    write_json(data_dir / PROMOS_FILE, old)
+    out = send_promos(app_config, run_store, SilentAi([]))  # type: ignore[arg-type]
+    assert "no answer" in out
+    assert read_json(data_dir / PROMOS_FILE) == old  # not wiped
+    assert not (data_dir / STATE_FILE).exists() and due(app_config)  # the next run tries again
+    # an answer, even an empty one, is saved and closes the week
+    out = send_promos(app_config, run_store, FakeAi([]))  # type: ignore[arg-type]
+    assert out == "saved 0 promos for the website" and not due(app_config)
+    assert read_json(data_dir / PROMOS_FILE)["promos"] == {}
+
+
+def test_recheck_is_weekly_and_counts_only_answers(
+    app_config: AppConfig, run_store: RunStore
+) -> None:
+    venues = [_venue("v1", "Alpha"), _venue("v2", "Gone Cafe")]
+    _write_run(run_store, "20260908T000000Z", venues, _scores([("v1", "Alpha"), ("v2", "Gone Cafe")]))
+    path = app_config.resolve(app_config.settings.paths.data_dir) / CLOSED_FILE
+    out = run_recheck(app_config, run_store, SilentAi([]))  # type: ignore[arg-type]
+    assert out.startswith("checked 0 of 2")  # no answer is not a check
+    assert not read_json(path).get("last_pass")  # and does not use up the week
+    ai = ClosedAi([{"name": "Gone Cafe", "note": "closed in 2026", "url": "https://x.test/a"}])
+    out = run_recheck(app_config, run_store, ai)  # type: ignore[arg-type]
+    assert out == "checked 2 of 2, 1 closed (1 in all)"
+    assert run_recheck(app_config, run_store, ai) == "not due yet"  # type: ignore[arg-type]
+    assert len(ai.calls) == 1 and list(read_json(path)["closed"]) == ["Gone Cafe"]

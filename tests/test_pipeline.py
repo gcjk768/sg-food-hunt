@@ -67,18 +67,17 @@ async def test_collector_end_to_end(
     assert stats["sources_run"] == ["sethlui"]
     assert stats["sources_skipped"]["google_places"] == "GOOGLE_PLACES_API_KEY is not set"
     assert "tripadvisor" in stats["sources_skipped"]
-    # 2 venues x 4 queries (the Chinese and "cosy" queries match no slug)
-    assert stats["queries"] == 6 and stats["candidates"] == 8
+    # 2 venues x 4 queries ("beautiful" matches no slug)
+    assert stats["queries"] == 5 and stats["candidates"] == 8
     assert stats["candidates_by_source"] == {"sethlui": 8}
     assert (
-        stats["requests"] == 8
-    )  # 6 searches + 1 short-query retry ("cosy" finds no article) + 1 relevant article
+        stats["requests"] == 7
+    )  # 5 searches + 1 short-query retry ("beautiful" finds no article) + 1 relevant article
     assert stats["cache_hits"] == 3
     assert run_store.candidate_counts(run.run_id) == {"sethlui": 8}
     rows = list(run_store.iter_candidates(run.run_id))
     assert {r["query"] for r in rows} == set(app_config.categories.get("cafes_date").queries) - {
-        "新加坡 约会 咖啡馆",  # English blog: no slug can match a Chinese query
-        "cosy cafes Singapore couples",  # slug says romantic, not cosy
+        "beautiful cafes Singapore",  # slug says romantic, not beautiful
     }
     events = list(run_store.iter_events(run.run_id))
     assert any("GOOGLE_PLACES_API_KEY" in e["message"] for e in events)
@@ -154,7 +153,7 @@ async def test_collector_survives_scraper_exception(
         http=http,
         api_factory=MockApiFactory(http_settings, cache, lambda r: httpx.Response(404)),
     ).collect(["cafes_date"], ["sethlui"])
-    assert run.status == "partial" and run.stats["errors"] == 6
+    assert run.status == "partial" and run.stats["errors"] == 5
     assert any(
         e["level"] == "error" and "parser exploded" in e["message"]
         for e in run_store.iter_events(run.run_id)
@@ -196,7 +195,7 @@ def test_cli_dry_run_with_empty_cache_touches_no_network(app_config: AppConfig) 
     store = RunStore(app_config.settings.paths.data_dir)
     run = store.latest_run()
     assert run is not None and run.mode == "dry_run" and run.stats["requests"] == 0
-    assert run.stats["warnings"] >= 7  # 6 zi char queries x 2 blogs, none cached
+    assert run.stats["warnings"] >= 7  # 4 zi char queries x 2 blogs, none cached
     note = Path(app_config.settings.paths.vault_dir) / "SG Food Hunt" / "Runs" / f"{run.run_id}.md"
     assert note.exists() and "dry run: not cached" in note.read_text()
 

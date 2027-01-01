@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+	<title>Search Results for &#8220;romantic cafes&#8221; &#8211; Example Blog</title>
+	<atom:link href="https://example-blog.test/?s=romantic+cafes&#038;feed=rss2" rel="self" type="application/rss+xml" />
+	<link>https://example-blog.test</link>
+	<item>
+		<title><![CDATA[New in town: Slurp House – the first DIY noodle cafe in Bugis]]></title>
+		<link>https://example-blog.test/slurp-house-diy-noodles-bugis/</link>
+		<dc:creator><![CDATA[A Writer]]></dc:creator>
+		<pubDate>Thu, 31 Dec 2026 04:00:00 +0000</pubDate>
+		<category><![CDATA[Food News]]></category>
+		<content:encoded><![CDATA[<p>See also <a href="https://example-blog.test/best-zi-char-restaurants-singapore/">zi char</a>.</p>]]></content:encoded>
+	</item>
+	<item>
+		<title>10 Best Romantic Cafes In Singapore For Your Next Date</title>
+		<link>https://example-blog.test/best-romantic-cafes-singapore/</link>
+		<pubDate>Wed, 30 Dec 2026 02:00:00 +0000</pubDate>
+		<category><![CDATA[Food Guides]]></category>
+	</item>
+	<item>
+		<title>15 Best Buffets In Johor Bahru</title>
+		<link>https://example-blog.test/best-romantic-cafes-johor-bahru/</link>
+		<pubDate>not a date</pubDate>
+	</item>
+	<item>
+		<title>About us</title>
+		<link>https://example-blog.test/about-us/</link>
+	</item>
+</channel>
+</rss>

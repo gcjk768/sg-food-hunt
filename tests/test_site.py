@@ -15,7 +15,8 @@ from tests.test_stage5 import _scores, _venue, _write_run
 
 def test_build_site_groups_ranked_venues(app_config: AppConfig, run_store: RunStore) -> None:
     venues = [
-        _venue("v1", "Alpha", first_seen="20260908T000000Z"),  # same run -> new
+        # first seen in this run and first written up 19 days before it -> new
+        {**_venue("v1", "Alpha", first_seen="20260908T000000Z"), "earliest_evidence": "2026-08-20"},
         _venue("v2", "Beta", rating=3.5),
         _venue("v3", "Gamma"),  # not ranked anywhere -> left out
     ]
@@ -320,3 +321,47 @@ def test_dates_and_occasion_lists_have_a_place_on_the_site(app_config: AppConfig
         cat = app_config.categories.get(key)
         assert cat.digest_only and cat.party_size == 2  # website only, a table for two
     assert {"restaurants_date", "rooftop_waterfront_date"} <= set(app_config.categories.get("dates").pool_from)
+
+
+def test_new_badge_needs_a_dated_article_from_the_last_60_days(
+    app_config: AppConfig, run_store: RunStore
+) -> None:
+    """First seen by the tool is not "new": a config change once first-saw 389 old places in a day
+    and badged them all (2026-12-27)."""
+    run = "20260908T000000Z"
+    venues = [
+        {**_venue("v1", "Fresh", first_seen=run), "earliest_evidence": "2026-07-15"},  # 55 days
+        {**_venue("v2", "Old Favourite", first_seen=run), "earliest_evidence": "2021-12-01"},
+        _venue("v3", "Undated", first_seen=run),
+        # in a new_ list: the ranking already checked its date
+        {**_venue("v4", "Listed"), "earliest_evidence": "2026-08-30"},
+    ]
+    scores = _scores([(v["id"], v["name"]) for v in venues[:3]])
+    scores["new_cafes"] = [{**scores["cafes_date"][0], "venue_id": "v4", "name": "Listed"}]
+    _write_run(run_store, "20260901T000000Z", [_venue("v9", "Seed")], _scores([("v9", "Seed")]))
+    _write_run(run_store, run, venues, scores)
+    rows = read_json(build_site(app_config, run_store))["venues"]
+    assert {k: v["new"] for k, v in rows.items()} == {
+        "v1": True,
+        "v2": False,
+        "v3": False,
+        "v4": True,
+    }
+
+
+def test_saved_promos_are_not_shown_once_stale(app_config: AppConfig, run_store: RunStore) -> None:
+    """A search with no answer keeps the last promos.json (promos.py), so the page must not show a
+    deal past its end date, nor anything from a file older than three weeks."""
+    run = "20260908T000000Z"
+    venues = [_venue("v1", "Alpha"), _venue("v2", "Beta")]
+    _write_run(run_store, run, venues, _scores([("v1", "Alpha"), ("v2", "Beta")]))
+    data_dir = app_config.resolve(app_config.settings.paths.data_dir)
+    deal = {"deal": "1-for-1", "url": "https://x.test/d", "festive": False}
+    promos = {"Alpha": {**deal, "ends": "2026-09-07"}, "Beta": {**deal, "ends": None}}
+    write_json(data_dir / "promos.json", {"found_at": "2026-09-01T00:00:00+00:00", "promos": promos})
+    data = read_json(build_site(app_config, run_store))
+    assert data["venues"]["v1"]["promo"] is None  # ended the day before the run
+    assert data["venues"]["v2"]["promo"]["deal"] == "1-for-1" and data["promos"]["count"] == 1
+    write_json(data_dir / "promos.json", {"found_at": "2026-08-10T00:00:00+00:00", "promos": promos})
+    data = read_json(build_site(app_config, run_store))
+    assert data["venues"]["v2"]["promo"] is None and data["promos"]["count"] == 0

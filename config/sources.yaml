@@ -16,7 +16,8 @@
 #                    only after the live robots.txt check passes. `disallowed` sources are skipped
 #                    even if enabled. Review each site's terms yourself before enabling.
 #   notes            legal / practical caveats surfaced by `sgfh sources`
-#   options          scraper specific settings
+#   options          scraper specific settings (blogs: feed_url = the blog's own feed, read once a run
+#                    for posts newer than the cached search pages)
 sources:
   - key: google_places
     name: Google Maps (Places API)
@@ -97,7 +98,7 @@ sources:
     name: Burpple
     kind: aggregator
     scraper: BurppleScraper
-    enabled: true
+    enabled: false             # 2027-01-01: the site refuses the crawler (host marked blocked) and gave no venue (0 of 4,620 rows today)
     priority: 30
     base_url: https://www.burpple.com
     search_url: https://www.burpple.com/search/sg?q={query}
@@ -126,11 +127,14 @@ sources:
     enabled: true
     priority: 32
     base_url: https://eatbook.sg
-    search_url: https://eatbook.sg/?s={query}
+    search_url: https://eatbook.sg/?s={query}&feed=rss2  # the RSS form of the search (2027-01-01): the HTML page
+                                                        # carries sidebar posts, not results. 10 newest matches, by date
     fetch: static
     independent: true
     tos_status: unverified
     cache_ttl_hours: 336
+    options:
+      feed_url: https://eatbook.sg/feed/
 
   - key: sethlui
     name: Seth Lui
@@ -144,6 +148,8 @@ sources:
     independent: true
     tos_status: unverified
     cache_ttl_hours: 336
+    options:
+      feed_url: https://sethlui.com/feed/
 
   - key: danielfooddiary
     name: Daniel Food Diary
@@ -196,6 +202,8 @@ sources:
     independent: true
     tos_status: unverified
     cache_ttl_hours: 336
+    options:
+      feed_url: https://thehoneycombers.com/singapore/feed/
 
   - key: thesmartlocal
     name: The Smart Local
@@ -204,11 +212,13 @@ sources:
     enabled: true
     priority: 45
     base_url: https://thesmartlocal.com
-    search_url: https://thesmartlocal.com/?s={query}
+    search_url: https://thesmartlocal.com/?s={query}&feed=rss2  # RSS search, see eatbook
     fetch: static
     independent: true
     tos_status: unverified
     cache_ttl_hours: 336
+    options:
+      feed_url: https://thesmartlocal.com/feed/
 
   - key: sassymama
     name: Sassy Mama Singapore
@@ -278,7 +288,7 @@ sources:
     name: Singapore Food Agency hygiene grades
     kind: government
     scraper: SfaHygieneScraper
-    enabled: true
+    enabled: false             # 2027-01-01: dataset_id below is still the placeholder, so every run asked for nothing
     priority: 70
     base_url: https://api-open.data.gov.sg
     fetch: api

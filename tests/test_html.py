@@ -7,7 +7,9 @@ from sgfoodhunt.scrapers.html import (
     absolute_links,
     article_published_at,
     clean_venue_heading,
+    closed_status,
     extract_listicle_entries,
+    feed_items,
     looks_like_venue_entry,
     page_title,
     parse_cards,
@@ -49,6 +51,46 @@ def test_clean_venue_heading() -> None:
     assert clean_venue_heading("#3. Luna Rooftop – best views in town") == "Luna Rooftop"
     assert clean_venue_heading("12) Kok Sen (Closed)") == "Kok Sen"
     assert clean_venue_heading("  Ah   Hua  ") == "Ah Hua"
+    # the blogs put the marker in front as often as behind (all four are live headings, 2027-01-01)
+    assert clean_venue_heading("[Closed] Atelier GDMC X SEAL") == "Atelier GDMC X SEAL"
+    assert clean_venue_heading("3. (CLOSED) Error 404") == "Error 404"
+    assert clean_venue_heading("(Temporarily Closed) Brown Butter") == "Brown Butter"
+    # Eatbook closes a one-place post with "<name> is a new <kind> at <where>"
+    assert clean_venue_heading("King of Dessert is a new Chinese dessert cafe at Sim Lim Square") == (
+        "King of Dessert"
+    )
+
+
+def test_a_closed_marker_becomes_the_business_status() -> None:
+    assert closed_status("[Closed] Atelier GDMC X SEAL") == "CLOSED_PERMANENTLY"
+    assert closed_status("12) Kok Sen (Permanently Closed)") == "CLOSED_PERMANENTLY"
+    assert closed_status("[TEMPORARILY CLOSED] Zu Chuan Hot Pot @ The Curve") == "CLOSED_TEMPORARILY"
+    assert closed_status("Closed Door Bar") is None and closed_status("Kok Sen") is None
+    soup = soup_of(
+        "<div><h2>1. [Closed] Atelier GDMC X SEAL</h2>"
+        "<p>It shut in 2026. Address: 6 Bayfront Avenue, Singapore 018974</p>"
+        "<h2>2. Kok Sen</h2><p>Still frying. Address: 4 Keong Saik Road, Singapore 089110</p></div>"
+    )
+    gone, here = extract_listicle_entries(soup)
+    assert (gone.name, gone.business_status) == ("Atelier GDMC X SEAL", "CLOSED_PERMANENTLY")
+    assert (here.name, here.business_status) == ("Kok Sen", None)
+
+
+def test_feed_items_reads_a_wordpress_feed() -> None:
+    posts = feed_items(fixture_text("blog_feed.txt").encode())
+    assert posts is not None and [p.url.rsplit("/", 2)[1] for p in posts] == [
+        "slurp-house-diy-noodles-bugis",
+        "best-romantic-cafes-singapore",
+        "best-romantic-cafes-johor-bahru",
+        "about-us",
+    ]  # the link inside a post's own text is not a post
+    assert posts[0].title == "New in town: Slurp House – the first DIY noodle cafe in Bugis"
+    assert posts[0].published is not None and posts[0].published.isoformat() == (
+        "2026-12-31T04:00:00+00:00"
+    )
+    assert posts[2].published is None and posts[3].published is None  # bad date, no date
+    assert feed_items(fixture_text("blog_search.html").encode()) is None  # an HTML search page
+    assert feed_items(b'<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>') == []
 
 
 def test_split_chinese_name() -> None:

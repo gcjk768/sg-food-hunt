@@ -4,7 +4,7 @@ A self-hosted weekly pipeline that collects Singapore dining venues from food bl
 
 ![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-156%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-246%20passing-brightgreen)
 ![mypy](https://img.shields.io/badge/mypy-strict-2A6DB2)
 ![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)
 
@@ -23,7 +23,7 @@ A dozen Singapore food blogs, Reddit threads and review sites try to answer "whe
 - **Tiered dedup with an audit trail.** `sgfoodhunt/dedup/registry.py` matches sightings in this order:
   1. Google place id
   2. Normalised name + postal code
-  3. Shared phone number or booking link (catches renamed or relocated venues)
+  3. Shared phone number when the names agree too, or a shared booking link (catches renamed or relocated venues)
   4. `rapidfuzz` `token_set_ratio ≥ 88`, only when a postal code is missing
 
   Venue ids (`v00001…`) stay stable across runs, and every non-exact merge is logged to `merges.jsonl` for review.
@@ -84,7 +84,7 @@ REDDIT_CLIENT_ID=
 REDDIT_CLIENT_SECRET=
 REDDIT_USER_AGENT=sgfoodhunt/0.1 by <your_reddit_username>
 GOOGLE_PLACES_API_KEY=          # only if you enable google_places in sources.yaml
-ONEMAP_EMAIL=                   # optional OneMap account (free): the token renews itself
+ONEMAP_EMAIL=                   # OneMap account (free), needed for map pins: the token renews itself
 ONEMAP_PASSWORD=
 ONEMAP_ACCESS_TOKEN=            # or a pasted token, valid about 3 days; `sgfh doctor` shows the expiry
 ANTHROPIC_API_KEY=              # AI layer: one of these two, or log the CLI in
@@ -179,7 +179,7 @@ pytest -q            # 156 passed locally (2026-09-30); on Windows set PYTHONUTF
 
 ## Design decisions & limitations
 
-- **Source coverage is deliberately narrow.** Only 9 of the 20 sources are enabled: the six blogs, Burpple, Reddit and SFA. The rest are disabled, with the reason written next to each in `config/sources.yaml` (robots.txt disallows it, bot challenges, JS-only search, or terms of service). Google Places is implemented but switched off because it's a paid API. Until it's turned on, there are no Google ratings, opening hours or business status, and scores use the remaining signals.
+- **Source coverage is deliberately narrow.** Only 6 of the 20 sources are enabled: five blogs and Reddit. The rest are disabled, with the reason written next to each in `config/sources.yaml` (robots.txt disallows it, bot challenges, JS-only search, or terms of service). Google Places is implemented but switched off because it's a paid API. Until it's turned on, there are no Google ratings, opening hours or business status, and scores use the remaining signals.
 - **Scrapers are tested against fixtures, not monitored live.** A site redesign can break selectors. A source that parses nothing logs a warning in the run note instead of failing the run, but nothing alerts anyone.
 - **SFA needs a real dataset id.** The placeholder `dataset_id` in `sources.yaml` is skipped until you point it at a current data.gov.sg dataset.
 - **Lexicon sentiment is coarse.** Without the AI layer, aspect scores come from keyword lexicons over short snippets.

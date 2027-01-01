@@ -101,4 +101,36 @@ def test_new_openings_categories(app_config: AppConfig) -> None:
         assert cat.hard_filters.opened_within_months == 1
         assert "newly opened" in cat.keywords  # group lexicon applied
         assert cat.weights["recommendations"] == 0.40 and cat.weights["rating"] == 0.15
-        assert any("新" in q for q in cat.queries)
+
+
+def test_live_queries_can_match_an_english_blog() -> None:
+    """Every query of a list that is on must carry a word an English slug can hold, and no year:
+    28 Chinese-only queries and 8 with "2026" found nothing for months (2027-01-01)."""
+    import re
+
+    import yaml
+
+    from sgfoodhunt.scrapers.blogs import _words
+    from tests.conftest import ROOT
+
+    cats = yaml.safe_load((ROOT / "config" / "categories.yaml").read_text(encoding="utf-8"))
+    live = [q for c in cats["categories"] if c.get("enabled", True) for q in c["queries"]]
+    assert len(live) > 80
+    assert [q for q in live if not _words(q) or re.search(r"20\d\d", q)] == []
+
+
+def test_shipped_sources_use_the_feeds_and_an_honest_client_name(app_config: AppConfig) -> None:
+    src = {s.key: s for s in app_config.sources.sources}
+    for key in ("eatbook", "thesmartlocal"):  # their HTML search pages carry no results
+        assert (src[key].search_url or "").endswith("?s={query}&feed=rss2")
+    for key in ("eatbook", "sethlui", "honeycombers", "thesmartlocal"):
+        assert str(src[key].options.get("feed_url", "")).endswith("/feed/")
+    assert not src["burpple"].enabled and not src["sfa"].enabled
+    from tests.conftest import ROOT
+
+    agent = (ROOT / "config" / "settings.yaml").read_text(encoding="utf-8")
+    agent = agent.split("user_agent:")[1]
+    agent = agent.splitlines()[0].lower()
+    assert "respects robots.txt" in agent
+    for word in ("github", "gcjk", "sgfoodhunt", "food-hunt", "mozilla", "chrome"):
+        assert word not in agent  # a generic name: no project, no person, no browser

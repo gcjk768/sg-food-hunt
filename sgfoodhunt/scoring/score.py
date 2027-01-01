@@ -192,8 +192,9 @@ def michelin_level(award: str | None) -> float | None:
 # Listicle scrapes sometimes return a closed place, a mall, a bare area name or a section heading
 # ("What to order at X", "How to get there?") as a "restaurant".
 NOT_A_PLACE_RE = re.compile(
-    r"\((?:temporarily |permanently )?closed\)|\bpermanently closed\b"
+    r"[\[(](?:temporarily |permanently )?closed[\])]|\bpermanently closed\b"
     r"|^(?:how|what|when|where|why|guide) (?:to|much|many|is|are|does|&|and)\b|\?$"
+    r"|^chopedeals:|^(?:book a|make reservations)\b"  # booking links under a venue
     r"|^\W*\d*\W*$|^(?:north|south|east|west|central) singapore$"
     r"|\b(?:mall|plaza|jewellers?|museum)\b|\bshopping (?:centre|center)\b",
     re.IGNORECASE,

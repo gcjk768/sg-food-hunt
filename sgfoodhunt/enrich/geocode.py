@@ -1,8 +1,8 @@
 """Postal code -> coordinates through OneMap's search endpoint (cached a year).
 
-Search works without an account; with one (``ONEMAP_EMAIL`` + ``ONEMAP_PASSWORD``, or a pasted
-``ONEMAP_ACCESS_TOKEN``) the request carries the token, which OneMap asks for on its other APIs and
-which lifts the anonymous rate limit. Tokens last 3 days; a login renews itself in ``data/``."""
+Search needs an account (an anonymous request gets 401, seen 2027-01-01): ``ONEMAP_EMAIL`` +
+``ONEMAP_PASSWORD``, or a pasted ``ONEMAP_ACCESS_TOKEN``. Tokens last 3 days; a login renews itself
+in ``data/``. Without a valid token the first refusal ends the lookups for that run."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def onemap_state(secrets: Secrets, now: float | None = None) -> str:
         return "onemap: login set, token renews itself"
     tok = secrets.onemap_access_token
     if not tok:
-        return "onemap: no account; public search only"
+        return "onemap: no account; search is refused without one (new venues get no map pin)"
     exp = token_expiry(tok)
     if exp is None:
         return "onemap: token set, expiry unknown"
@@ -98,8 +98,11 @@ class OneMapGeocoder:
         self.headers = {"Authorization": token} if token else None
         self.lookups = 0
         self.cache_hits = 0
+        self.refused = False  # OneMap said 401/403: no more lookups in this run
 
     async def postal(self, postal_code: str) -> tuple[float, float] | None:
+        if self.refused:
+            return None
         try:
             payload, cached = await self.client.request_json(
                 "GET",
@@ -116,7 +119,15 @@ class OneMapGeocoder:
         except CacheMiss:
             return None
         except FetchError as exc:
-            log.warning("OneMap lookup failed for %s: %s", postal_code, exc)
+            if exc.status in (401, 403):  # every postal code would get the same answer
+                self.refused = True
+                log.warning(
+                    "OneMap refused the search (HTTP %s): no more lookups in this run. "
+                    "Set ONEMAP_EMAIL and ONEMAP_PASSWORD in .env (free account)",
+                    exc.status,
+                )
+            else:
+                log.warning("OneMap lookup failed for %s: %s", postal_code, exc)
             return None
         self.cache_hits += int(cached)
         self.lookups += int(not cached)

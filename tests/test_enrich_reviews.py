@@ -178,3 +178,24 @@ def test_summary_and_best_for(app_config: AppConfig) -> None:
         == "a date with a view"
     )
     assert summarise(Venue(id="p", name="Plain"), app_config) == "Plain is a restaurant."
+
+
+async def test_geocoder_stops_at_the_first_refusal(http_settings, cache: ResponseCache) -> None:
+    """OneMap refuses search without a valid token (401 since 2026-10): one request a run, not one
+    per venue."""
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(401, json={"message": "Unauthorized"})
+
+    client = AsyncApiClient(
+        http_settings,
+        cache,
+        rpm=1000,
+        client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    venues = [Venue(id=f"v{i}", name=f"V{i}", postal_code=f"15012{i}") for i in range(3)]
+    stats = await enrich_venues(venues, OneMapGeocoder(client))
+    assert calls == 1 and stats.geocoded == 0 and stats.geocode_failed == 3

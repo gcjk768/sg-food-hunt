@@ -351,6 +351,24 @@ def test_stale_blog_evidence_pruned(tmp_path: Path) -> None:
     assert prune_blog_evidence(reg, config) == 1
     [ev] = reg.venues["v1"].evidence
     assert ev.queries == ["best hawker centres Singapore"] and ev.category_keys == ["hawker_family"]
+    # a first look is kept by its title: its slug names the place, not the query
+    first = Evidence(
+        "sethlui",
+        "https://sethlui.com/slurp-mee-first-diy-instant-noodles-cafe-singapore/",
+        title="New in town: Slurp Mee – 70+ choices at SG's first DIY instant noodles cafe",
+        category_keys=["new_cafes"],
+        queries=["newly opened cafes Singapore"],
+    )
+    plain = Evidence(
+        "sethlui",
+        "https://sethlui.com/curry-cafe-singapore/",
+        title="Curry Cafe: Secluded HDB void deck eatery with over 60 dishes",
+        category_keys=["new_cafes"],
+        queries=["newly opened cafes Singapore"],
+    )
+    reg.venues["v2"] = Venue(id="v2", name="Y", evidence=[first, plain])
+    assert prune_blog_evidence(reg, config) == 1
+    assert reg.venues["v2"].evidence == [first]
     assert strip_news_wording("ION Orchard Food Opera reopens") == "ION Orchard Food Opera"
 
 

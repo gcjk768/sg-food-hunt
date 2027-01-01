@@ -9,7 +9,7 @@ paths:
   logs_dir: logs
 
 http:
-  user_agent: "sgfoodhunt/0.1 (+https://github.com/gcjk768/SG-Cafe-Food-Hunt; personal research crawler; respects robots.txt)"
+  user_agent: "personal-research-crawler/1.0 (low volume; respects robots.txt)"  # generic on purpose: no project or personal name
   min_delay_seconds: 2.0          # polite delay between requests to the same domain
   max_delay_seconds: 5.0
   timeout_seconds: 30

@@ -6,6 +6,11 @@
 #   group          dating | family | general   (drives default keyword lexicons and summaries)
 #   party_size     assumed head count for the bill estimate
 #   queries        search query variants; every variant is run against every enabled source
+#                  2027-01-01: the Chinese queries are commented out, not deleted: all four blogs write in
+#                  English, so 28 of them searched every day and could match nothing. Bring them back
+#                  with the first Chinese-language source. No year in a query: it goes stale in January.
+#                  Use words the blogs put in their addresses ("affordable", "romantic", "set dinner
+#                  menus"), not a wish ("good vibes", "4 pax"): an article must match two of them.
 #   keywords       review keywords counted for this category (in addition to the group lexicon)
 #   weights        ranking component weights; they are normalised at run time so they need not sum to 1
 #   hard_filters   venues failing a hard filter are excluded from this category's ranking
@@ -44,10 +49,10 @@ categories:
     queries:
       - "best cafes for a date Singapore"
       - "romantic cafes Singapore"
-      - "cosy cafes Singapore couples"
+      - "beautiful cafes Singapore"
       - "instagrammable cafe Singapore"
       - "tiktok viral cafe Singapore"
-      - "新加坡 约会 咖啡馆"
+      # - "新加坡 约会 咖啡馆"
     keywords: ["coffee", "latte", "quiet corner"]
     weights: {ambience: 0.20, service: 0.10, quiet: 0.10, space: 0.0, value: 0.05}
     hard_filters: {open_weekends: true}
@@ -60,10 +65,10 @@ categories:
     queries:
       - "best restaurants for a date night Singapore"
       - "romantic restaurants Singapore"
-      - "anniversary dinner restaurants Singapore"
+      - "affordable romantic restaurants Singapore"
       - "best fine dining for couples Singapore"
       - "instagrammable restaurant Singapore"
-      - "新加坡 浪漫 餐厅"
+      # - "新加坡 浪漫 餐厅"
     keywords: ["wine", "tasting menu", "candlelight", "view"]
     weights: {ambience: 0.20, service: 0.15, quiet: 0.10, food: 0.15}
     hard_filters: {}
@@ -73,11 +78,11 @@ categories:
     group: general
     party_size: 4
     queries:
-      - "best restaurants Singapore for 4 pax affordable"
-      - "good value restaurants Singapore group of 4"
-      - "best restaurants under $50 per person Singapore"
-      - "best value dinner Singapore 4 people"
-      - "新加坡 平价 餐厅 推荐"
+      - "affordable restaurants Singapore"
+      - "value for money restaurants Singapore"
+      - "set dinner menus Singapore"
+      - "casual dining Singapore"
+      # - "新加坡 平价 餐厅 推荐"
     keywords: ["value", "worth it", "affordable", "sharing", "set menu"]
     weights: {food: 0.20, value: 0.20, service: 0.05, ambience: 0.05}
     hard_filters: {bill_range_sgd: [100, 200]}   # S$100 to S$200 for the table of 4 (about S$25 to S$50 each)
@@ -88,14 +93,14 @@ categories:
     party_size: 4
     digest_only: true   # sent as one list every 2 weeks (sgfoodhunt/occasion.py), not as per-venue cards
     queries:
-      - "best restaurants for birthday celebration Singapore"
-      - "special occasion restaurants Singapore"
+      - "birthday restaurants Singapore"
+      - "private dining rooms Singapore"
       - "best fine dining Singapore"
-      - "Michelin star restaurants Singapore"
-      - "best buffet Singapore birthday celebration"
+      - "Michelin starred restaurants Singapore"
+      - "best buffets Singapore"
       - "best hotel buffet Singapore"
-      - "新加坡 生日 餐厅 推荐"
-      - "新加坡 自助餐 推荐"
+      # - "新加坡 生日 餐厅 推荐"
+      # - "新加坡 自助餐 推荐"
     keywords: ["birthday", "celebration", "special occasion", "buffet", "michelin", "tasting menu", "private room"]
     weights: {food: 0.20, service: 0.10, ambience: 0.10, keyword_match: 0.10}
     hard_filters: {bill_range_sgd: [201, 100000], price_required: true}
@@ -111,8 +116,8 @@ categories:
       - "reunion dinner restaurants Singapore"
       - "restaurants for elderly parents Singapore"
       - "best anniversary dinner with family Singapore"
-      - "新加坡 团圆饭 餐厅"
-      - "新加坡 家庭聚餐 自助餐"
+      # - "新加坡 团圆饭 餐厅"
+      # - "新加坡 家庭聚餐 自助餐"
     keywords: ["buffet", "celebration", "cake", "big group"]
     weights: {space: 0.15, kid_friendly: 0.05, parking: 0.10, value: 0.10, service: 0.10}
     hard_filters: {open_weekends: true}
@@ -127,7 +132,7 @@ categories:
       - "kid friendly restaurants Singapore"
       - "family friendly restaurants with playground Singapore"
       - "best restaurants for family lunch Singapore"
-      - "新加坡 亲子 餐厅"
+      # - "新加坡 亲子 餐厅"
     keywords: ["playground", "kids menu", "high chair", "stroller"]
     weights: {space: 0.10, kid_friendly: 0.15, parking: 0.10, value: 0.15, weekend_open: 0.10}
     hard_filters: {open_weekends: true}
@@ -139,10 +144,10 @@ categories:
     queries:
       - "best zi char Singapore"
       - "best zichar restaurants Singapore family"
-      - "cze char Singapore"
+      - "halal zi char Singapore"
       - "best tze char Singapore"
-      - "新加坡 煮炒 推荐"
-      - "新加坡 最好 煮炒"
+      # - "新加坡 煮炒 推荐"
+      # - "新加坡 最好 煮炒"
     keywords: ["zi char", "zichar", "tze char", "cze char", "煮炒", "cereal prawn", "chilli crab", "har cheong gai"]
     weights: {food: 0.20, value: 0.20, space: 0.10, parking: 0.10, ambience: 0.0, weekend_open: 0.10}
     hard_filters: {open_weekends: true}
@@ -156,7 +161,7 @@ categories:
       - "best weekend brunch Singapore couples"
       - "brunch spots Singapore date"
       - "tiktok viral brunch Singapore"
-      - "新加坡 早午餐 咖啡馆"
+      # - "新加坡 早午餐 咖啡馆"
     keywords: ["brunch", "eggs benedict", "pancakes", "weekend"]
     weights: {ambience: 0.15, food: 0.15, service: 0.10, weekend_open: 0.15}
     hard_filters: {open_weekends: true}
@@ -169,10 +174,10 @@ categories:
     queries:
       - "best rooftop bars Singapore date"
       - "best waterfront restaurants Singapore"
-      - "restaurants with a view Singapore romantic"
+      - "water view restaurants Singapore"
       - "rooftop restaurants Singapore couples"
-      - "新加坡 天台 酒吧"
-      - "新加坡 海边 餐厅 浪漫"
+      # - "新加坡 天台 酒吧"
+      # - "新加坡 海边 餐厅 浪漫"
     keywords: ["rooftop", "waterfront", "view", "skyline", "sunset", "marina", "riverside"]
     weights: {ambience: 0.30, service: 0.10, quiet: 0.05, food: 0.05}
     hard_filters: {}
@@ -186,8 +191,8 @@ categories:
       - "best dim sum Singapore"
       - "best dim sum restaurants Singapore family"
       - "weekend dim sum brunch Singapore"
-      - "新加坡 点心 推荐"
-      - "新加坡 最好 点心 餐厅"
+      # - "新加坡 点心 推荐"
+      # - "新加坡 最好 点心 餐厅"
     keywords: ["dim sum", "点心", "siew mai", "har gow", "char siew bao", "yum cha"]
     weights: {food: 0.20, value: 0.15, space: 0.10, parking: 0.05, weekend_open: 0.10}
     hard_filters: {open_weekends: true}
@@ -202,8 +207,8 @@ categories:
       - "best hotpot restaurants Singapore"
       - "best mookata Singapore"
       - "hotpot buffet Singapore group"
-      - "新加坡 火锅 推荐"
-      - "新加坡 最好 火锅"
+      # - "新加坡 火锅 推荐"
+      # - "新加坡 最好 火锅"
     keywords: ["steamboat", "hotpot", "hot pot", "mookata", "火锅", "soup base", "free flow"]
     weights: {food: 0.15, value: 0.20, space: 0.15, parking: 0.05, weekend_open: 0.05}
     hard_filters: {open_weekends: true}
@@ -215,13 +220,13 @@ categories:
     queries:
       - "best hawker food Singapore"
       - "Michelin Bib Gourmand hawker stalls Singapore"
-      - "Michelin star hawker Singapore"
+      - "Michelin hawker stalls Singapore"
       - "best hawker stalls Singapore worth the queue"
       - "best hawker centres Singapore"
       - "hawker stalls Singapore locals love"
       - "best chicken rice Singapore"   # famous single-dish stalls (Tian Tian) that no hawker round-up named
-      - "新加坡 小贩中心 推荐"
-      - "新加坡 米其林 小贩"
+      # - "新加坡 小贩中心 推荐"
+      # - "新加坡 米其林 小贩"
     keywords: ["hawker", "stall", "bib gourmand", "michelin", "queue", "kopitiam", "小贩", "米其林"]
     weights: {food: 0.30, value: 0.20, space: 0.0, parking: 0.0, ambience: 0.0, service: 0.0}
     hard_filters: {}
@@ -236,8 +241,8 @@ categories:
       - "best afternoon tea Singapore couples"
       - "best dessert cafes Singapore date"
       - "instagrammable dessert cafe Singapore"
-      - "新加坡 下午茶 推荐"
-      - "新加坡 甜品 咖啡馆"
+      # - "新加坡 下午茶 推荐"
+      # - "新加坡 甜品 咖啡馆"
     keywords: ["high tea", "afternoon tea", "dessert", "scones", "cake", "pastry"]
     weights: {ambience: 0.20, service: 0.10, food: 0.10, quiet: 0.05}
     hard_filters: {}
@@ -251,8 +256,8 @@ categories:
       - "restaurants with private rooms Singapore"
       - "private dining rooms Singapore family celebration"
       - "restaurants with private room for birthday Singapore"
-      - "新加坡 包厢 餐厅"
-      - "新加坡 私人 包间 餐厅 生日"
+      # - "新加坡 包厢 餐厅"
+      # - "新加坡 私人 包间 餐厅 生日"
     keywords: ["private room", "private dining", "包厢", "包间", "function room"]
     weights: {space: 0.25, service: 0.10, parking: 0.10, food: 0.10, value: 0.05}
     hard_filters: {open_weekends: true, requires_private_room: true}
@@ -268,10 +273,10 @@ categories:
     pool_from: &restaurant_lists [restaurants_date, restaurants_4pax, occasion_4pax, family_occasion, family_weekend, zichar_family, new_zichar, dimsum_family, steamboat_family, private_room_family, rooftop_waterfront_date, new_restaurants]
     queries:
       - "best cheap eats Singapore"
-      - "cheap restaurants Singapore under $15"
+      - "cheap restaurants Singapore"
       - "budget restaurants Singapore"
-      - "best affordable food Singapore under $10"
-      - "新加坡 便宜 好吃 餐厅"
+      - "affordable food Singapore"
+      # - "新加坡 便宜 好吃 餐厅"
     keywords: ["cheap", "budget", "affordable", "value", "under $10", "under $15", "wallet"]
     weights: {food: 0.25, value: 0.25, service: 0.0, ambience: 0.0}
     hard_filters: {price_levels: [1]}
@@ -284,10 +289,10 @@ categories:
     pool_from: *restaurant_lists
     queries:
       - "affordable restaurants Singapore"
-      - "best mid range restaurants Singapore"
-      - "good value restaurants Singapore under $40"
+      - "affordable set lunch Singapore"
+      - "value for money restaurants Singapore"
       - "best casual dining Singapore"
-      - "新加坡 平价 餐厅"
+      # - "新加坡 平价 餐厅"
     keywords: ["affordable", "value", "worth it", "reasonable", "set lunch", "casual"]
     weights: {food: 0.20, value: 0.20, service: 0.05, ambience: 0.05}
     hard_filters: {price_levels: [2]}
@@ -300,10 +305,9 @@ categories:
     pool_from: *restaurant_lists
     queries:
       - "best fine dining restaurants Singapore"
-      - "best luxury restaurants Singapore"
+      - "Michelin starred restaurants Singapore"
       - "best omakase Singapore"
-      - "expensive restaurants Singapore worth it"
-      - "新加坡 高级 餐厅 推荐"
+      # - "新加坡 高级 餐厅 推荐"
     keywords: ["fine dining", "tasting menu", "omakase", "degustation", "michelin", "wine pairing", "luxury"]
     weights: {food: 0.25, service: 0.15, ambience: 0.15, value: 0.0}
     hard_filters: {price_levels: [3, 4]}
@@ -317,11 +321,9 @@ categories:
     digest_only: true
     pool_from: &all_lists [cafes_date, restaurants_date, restaurants_4pax, occasion_4pax, family_occasion, family_weekend, zichar_family, brunch_date, rooftop_waterfront_date, dimsum_family, steamboat_family, hawker_family, hightea_dessert_date, private_room_family, new_cafes, new_restaurants, new_zichar, restaurants_cheap, restaurants_affordable, restaurants_expensive]
     queries:
-      - "Michelin star restaurants Singapore 2026"
-      - "one Michelin star restaurants Singapore"
-      - "two Michelin star restaurants Singapore"
-      - "three Michelin star restaurants Singapore"
-      - "新加坡 米其林 星级 餐厅"
+      - "Michelin starred restaurants Singapore"
+      - "Michelin star restaurants Singapore"
+      # - "新加坡 米其林 星级 餐厅"
     keywords: ["michelin", "starred", "tasting menu", "degustation", "omakase"]
     weights: {michelin: 0.45, food: 0.15, service: 0.05, ambience: 0.05, value: 0.0}
     hard_filters: {michelin: [star]}
@@ -333,10 +335,10 @@ categories:
     digest_only: true
     pool_from: *all_lists
     queries:
-      - "Michelin Bib Gourmand Singapore 2026"
+      - "Michelin Bib Gourmand Singapore"
       - "Bib Gourmand hawker stalls Singapore"
       - "Bib Gourmand restaurants Singapore"
-      - "新加坡 必比登 推荐"
+      # - "新加坡 必比登 推荐"
     keywords: ["bib gourmand", "michelin", "hawker", "value"]
     weights: {food: 0.25, value: 0.20, service: 0.0, ambience: 0.0}
     hard_filters: {michelin: [bib]}
@@ -350,11 +352,10 @@ categories:
     digest_only: true
     pool_from: *all_lists
     queries:
-      - "best fine dining restaurants Singapore 2026"
+      - "best fine dining restaurants Singapore"
       - "best tasting menu Singapore"
-      - "best degustation menu Singapore"
-      - "chef's table omakase Singapore"
-      - "新加坡 高级料理 推荐"
+      - "omakase restaurants Singapore"
+      # - "新加坡 高级料理 推荐"
     keywords: ["fine dining", "tasting menu", "degustation", "omakase", "chef's table", "wine pairing", "kaiseki", "courses"]
     weights: {keyword_match: 0.25, michelin: 0.20, food: 0.20, service: 0.15, ambience: 0.10, value: 0.0}
     hard_filters: {price_levels: [3, 4]}
@@ -370,10 +371,10 @@ categories:
     pool_from: [restaurants_date, rooftop_waterfront_date]
     queries:
       - "best date night restaurants Singapore"
-      - "romantic restaurants with a view Singapore"
-      - "restaurants with good vibes Singapore date"
+      - "water view restaurants Singapore"
+      - "hidden restaurants Singapore"
       - "riverside restaurants Singapore date night"
-      - "新加坡 约会 餐厅 推荐"
+      # - "新加坡 约会 餐厅 推荐"
     keywords: ["view", "skyline", "waterfront", "riverside", "rooftop", "sunset", "vibe", "ambience", "atmosphere", "candlelight", "intimate", "cosy"]
     weights: {food: 0.25, ambience: 0.25, keyword_match: 0.15, rating: 0.15, recommendations: 0.15, service: 0.05, value: 0.0, weekend_open: 0.0}
     hard_filters: {}
@@ -390,7 +391,7 @@ categories:
       - "Valentine's Day dinner Singapore"
       - "Valentine's Day set menu Singapore"
       - "romantic Valentine's Day dining Singapore"
-      - "新加坡 情人节 餐厅"
+      # - "新加坡 情人节 餐厅"
     keywords: ["valentine", "set menu", "romantic", "couple", "roses", "champagne"]
     weights: {food: 0.20, ambience: 0.20, keyword_match: 0.15, service: 0.10, rating: 0.15, recommendations: 0.20, value: 0.0, weekend_open: 0.0}
     hard_filters: {}
@@ -401,11 +402,10 @@ categories:
     party_size: 2
     digest_only: true
     queries:
-      - "anniversary dinner restaurants Singapore"
-      - "best restaurants for anniversary Singapore"
-      - "proposal restaurants Singapore"
-      - "private dining for two Singapore"
-      - "新加坡 纪念日 餐厅"
+      - "romantic restaurants Singapore"
+      - "fine dining restaurants Singapore"
+      - "private dining rooms Singapore"
+      # - "新加坡 纪念日 餐厅"
     keywords: ["anniversary", "proposal", "private", "tasting menu", "view", "intimate", "celebrate"]
     weights: {food: 0.20, ambience: 0.20, keyword_match: 0.15, service: 0.15, rating: 0.15, recommendations: 0.15, value: 0.0, weekend_open: 0.0}
     hard_filters: {}
@@ -416,11 +416,10 @@ categories:
     party_size: 2
     digest_only: true
     queries:
-      - "birthday dinner restaurants Singapore"
-      - "best restaurants for birthday celebration Singapore"
-      - "birthday treats restaurants Singapore"
-      - "restaurants with birthday cake Singapore"
-      - "新加坡 生日 餐厅"
+      - "birthday restaurants Singapore"
+      - "romantic restaurants Singapore"
+      - "restaurants with birthday perks Singapore"
+      # - "新加坡 生日 餐厅"
     keywords: ["birthday", "celebration", "cake", "complimentary", "surprise", "treat"]
     weights: {food: 0.25, ambience: 0.15, keyword_match: 0.15, service: 0.10, rating: 0.15, recommendations: 0.20, value: 0.0, weekend_open: 0.0}
     hard_filters: {}
@@ -439,10 +438,9 @@ categories:
     queries:
       - "best ice cream Singapore"
       - "best gelato Singapore"
-      - "best soft serve Singapore"
-      - "new ice cream shop Singapore 2026"
+      - "new ice cream Singapore"
       - "newly opened gelato ice cream cafe Singapore"
-      - "新加坡 冰淇淋 推荐"
+      # - "新加坡 冰淇淋 推荐"
     keywords: ["ice cream", "gelato", "soft serve", "scoop", "creamery"]
     weights: {rating: 0.25, recommendations: 0.35, keyword_match: 0.20, food: 0.10, value: 0.10}
     hard_filters: {}
@@ -454,9 +452,9 @@ categories:
     digest_only: true
     queries:
       - "best izakaya Singapore"
-      - "new izakaya Singapore 2026"
+      - "new izakaya Singapore"
       - "japanese izakaya yakitori Singapore"
-      - "新加坡 居酒屋 推荐"
+      # - "新加坡 居酒屋 推荐"
     keywords: ["izakaya", "yakitori", "sake", "robata"]
     weights: {rating: 0.25, recommendations: 0.35, keyword_match: 0.20, food: 0.10, value: 0.10}
     hard_filters: {}
@@ -470,11 +468,11 @@ categories:
     digest_only: true
     queries:
       - "best omakase Singapore"
-      - "best value omakase Singapore"
-      - "new omakase restaurant Singapore 2026"
+      - "affordable omakase Singapore"
+      - "new omakase restaurant Singapore"
       - "sushi omakase Singapore"
-      - "kaiseki kappo Singapore"
-      - "新加坡 omakase 推荐"
+      - "kaiseki Singapore"
+      # - "新加坡 omakase 推荐"
     keywords: ["omakase", "kaiseki", "kappo", "chef's table", "sushi"]
     weights: {rating: 0.25, recommendations: 0.35, keyword_match: 0.20, food: 0.10, value: 0.10}
     hard_filters: {}
@@ -484,12 +482,11 @@ categories:
     group: general
     party_size: 2
     queries:
-      - "new cafes Singapore 2026"
+      - "new cafes Singapore"
       - "newly opened cafes Singapore"
       - "new cafe openings Singapore this month"
-      - "latest cafes to check out Singapore"
       - "tiktok viral new cafe Singapore"
-      - "新加坡 新开 咖啡馆"
+      # - "新加坡 新开 咖啡馆"
     keywords: ["cafe", "coffee", "brunch"]
     weights: {rating: 0.15, recommendations: 0.40, keyword_match: 0.15, ambience: 0.10, food: 0.10}
     hard_filters: {opened_within_months: 1}
@@ -500,12 +497,12 @@ categories:
     group: general
     party_size: 2
     queries:
-      - "new restaurants Singapore 2026"
+      - "new restaurants Singapore"
       - "newly opened restaurants Singapore"
       - "new restaurant openings Singapore this month"
       - "best new restaurants Singapore"
       - "instagrammable new restaurant Singapore"
-      - "新加坡 新开 餐厅"
+      # - "新加坡 新开 餐厅"
     keywords: ["restaurant", "tasting menu", "chef"]
     weights: {rating: 0.15, recommendations: 0.40, keyword_match: 0.15, food: 0.15, service: 0.05}
     hard_filters: {opened_within_months: 1}
@@ -515,11 +512,9 @@ categories:
     group: general
     party_size: 4
     queries:
-      - "new zi char Singapore 2026"
+      - "new zi char Singapore"
       - "newly opened zi char Singapore"
-      - "new zichar stall Singapore"
-      - "new tze char Singapore"
-      - "新加坡 新开 煮炒"
+      # - "新加坡 新开 煮炒"
     keywords: ["zi char", "zichar", "tze char", "cze char", "煮炒", "hor fun", "cereal prawn"]
     weights: {rating: 0.15, recommendations: 0.40, keyword_match: 0.15, food: 0.20, value: 0.10}
     hard_filters: {opened_within_months: 1}

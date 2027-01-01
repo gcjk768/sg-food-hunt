@@ -6,13 +6,15 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field, fields
-from datetime import datetime
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from html import unescape
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Tag
 
-from sgfoodhunt.models import extract_phone, extract_postal_code
+from sgfoodhunt.models import BusinessStatus, extract_phone, extract_postal_code
 
 ADDRESS_RE = re.compile(
     r"(?:Address\s*[:：]\s*)?((?:\d{1,4}[A-Z]?\s+)?[#\w][\w\s,'.\-#/()]{4,120}?Singapore\s*\d{6})",
@@ -33,7 +35,14 @@ NEWS_PREFIX_RE = re.compile(
 # "Molly Tea is opening at Hillion Mall on 9 October", "Noci opens second outlet at ..." -> name
 NEWS_SUFFIX_RE = re.compile(
     r"\s+(?:is\s+)?(?:opening|opens|opened|now open|reopens|launches)"
-    r"(?:(?:\s+[a-z]+){0,2}?\s+(?:at|in|on|this|its|a|an|the|with|soon|today)(?:\s.*)?)?$",
+    r"(?:(?:\s+[a-z]+){0,2}?\s+(?:at|in|on|this|its|a|an|the|with|soon|today)(?:\s.*)?)?$"
+    r"|\s+is\s+(?:a|an|the)\s+new\b.*$",  # "King of Dessert is a new dessert cafe at Sim Lim"
+    re.IGNORECASE,
+)
+# "[Closed] X", "X (Permanently Closed)": the blogs put the marker in front as often as behind
+CLOSED_MARKER_RE = re.compile(
+    r"^\s*[\[(]\s*((?:temporarily |permanently )?closed)\s*[\])]\s*"
+    r"|\s*[\[(]\s*((?:temporarily |permanently )?closed)\s*[\])]\s*$",
     re.IGNORECASE,
 )
 CJK_RE = re.compile(r"[一-鿿]{2,}")
@@ -160,12 +169,22 @@ def strip_news_wording(name: str) -> str:
     return cleaned or name
 
 
+def closed_status(heading: str) -> BusinessStatus | None:
+    """What a blog's closed marker on a heading or a title says about the place."""
+    match = CLOSED_MARKER_RE.search(LEADING_NUMBER_RE.sub("", heading.strip()))
+    if not match:
+        return None
+    temporary = "temporarily" in match.group(0).lower()
+    return "CLOSED_TEMPORARILY" if temporary else "CLOSED_PERMANENTLY"
+
+
 def clean_venue_heading(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip()
     text = LEADING_NUMBER_RE.sub("", text)
+    text = CLOSED_MARKER_RE.sub("", text)
     text = strip_news_wording(text)
     text = TRAILING_SEP_RE.sub("", text)
-    text = re.sub(r"\s*[\[(]\s*(?:closed|permanently closed|new)\s*[\])]\s*$", "", text, flags=re.I)
+    text = re.sub(r"\s*[\[(]\s*new\s*[\])]\s*$", "", text, flags=re.I)
     return text.strip(" -–—:|")
 
 
@@ -192,6 +211,7 @@ class ListicleEntry:
     hours: str | None = None
     price_text: str | None = None
     name_zh: str | None = None
+    business_status: BusinessStatus | None = None
 
     def snippet(self, limit: int = 300) -> str:
         return self.text[:limit]
@@ -256,9 +276,45 @@ def extract_listicle_entries(
                 hours=hours or None,
                 price_text=price_match.group(1) if price_match else None,
                 name_zh=name_zh,
+                business_status=closed_status(raw),
             )
         )
     return entries
+
+
+@dataclass(slots=True)
+class FeedPost:
+    url: str
+    title: str
+    published: datetime | None = None
+
+
+def _feed_tag(item: str, tag: str) -> str:
+    match = re.search(rf"<{tag}>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</{tag}>", item, re.DOTALL)
+    return unescape(match.group(1)).strip() if match else ""
+
+
+def feed_items(body: bytes) -> list[FeedPost] | None:
+    """The posts of a WordPress RSS feed, or None when ``body`` is not a feed (an HTML page).
+    Read with patterns, not an XML parser: only three plain tags matter, and a parser that
+    resolves entities has no business on a page from the web."""
+    text = body.decode("utf-8", errors="replace")
+    if "<rss" not in text[:1000]:
+        return None
+    posts = []
+    for item in re.findall(r"<item>(.*?)</item>", text, re.DOTALL):
+        item = item.split("<content:encoded>", 1)[0]  # the post's own text comes last
+        url = _feed_tag(item, "link")
+        if not url:
+            continue
+        try:
+            published = parsedate_to_datetime(_feed_tag(item, "pubDate"))
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=UTC)
+        except ValueError:
+            published = None
+        posts.append(FeedPost(url, _feed_tag(item, "title"), published))
+    return posts
 
 
 def looks_like_venue_entry(entry: ListicleEntry) -> bool:

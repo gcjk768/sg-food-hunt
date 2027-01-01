@@ -170,16 +170,29 @@ class PoliteClient:
         ttl: timedelta | None = None,
         params: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
+        fresh_after: datetime | None = None,
     ) -> CachedResponse:
+        """``fresh_after``: the page is known to have changed then (its feed says so), so a copy
+        fetched before it is read again. When that fails, the copy still counts."""
         if params:
             url = requests.Request("GET", url, params=params).prepare().url or url
         key = cache_key("GET", url)
         cached = self.cache.get(key)
         if cached is not None:
+            if fresh_after and cached.fetched_at < fresh_after and not self.dry_run:
+                try:
+                    return self._download(url, key, ttl, headers)
+                except FetchError as exc:
+                    log.info("kept the cached copy of %s: %s", url, exc)
             self.stats.cache_hits += 1
             return cached
         if self.dry_run:
             raise CacheMiss(url)
+        return self._download(url, key, ttl, headers)
+
+    def _download(
+        self, url: str, key: str, ttl: timedelta | None, headers: dict[str, str] | None
+    ) -> CachedResponse:
         host = urlsplit(url).netloc
         self._check_blocked(url, host)
         if not self.robots.allowed(url):

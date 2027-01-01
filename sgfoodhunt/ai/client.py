@@ -159,11 +159,23 @@ class AiClient:
             self.settings.effort,
             "--system-prompt",
             system,
-            *(["--allowedTools", "WebSearch", "--max-turns", "8"] if web else ["--tools", ""]),
+            *(
+                ["--tools", "WebSearch", "--allowedTools", "WebSearch", "--max-turns", "8"]
+                if web
+                else ["--tools", ""]
+            ),
             "--no-session-persistence",
             # --bare only authenticates with ANTHROPIC_API_KEY; with a subscription/OAuth login
             # (CLAUDE_CODE_OAUTH_TOKEN or `claude /login`) every call fails with 0 tokens.
-            *(["--bare"] if os.environ.get("ANTHROPIC_API_KEY") else []),
+            # It also has no WebSearch, whatever --tools says (2.1.358 offers Bash, Edit and Read):
+            # every promo and closure check answered without having searched, until 2027-01-01.
+            *(
+                ["--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"]
+                if web
+                else ["--bare"]
+                if os.environ.get("ANTHROPIC_API_KEY")
+                else []
+            ),
             "--max-budget-usd",
             f"{max(0.05, self.settings.max_budget_usd - self.stats.cost_usd):.2f}",
         ]

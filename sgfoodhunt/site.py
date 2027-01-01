@@ -37,6 +37,10 @@ CURATED_FILE = (
     "curated.json"  # in the config dir: hand-picked dishes, plus venues the scrapers don't list
 )
 NEW_DAYS = 14  # a venue first seen this recently is new, unless the tool itself was new then
+# ...and only when its earliest dated article is this recent: "first seen" alone badged 464 places,
+# 356 of them first written up over a year before (2027-01-01)
+NEW_ARTICLE_DAYS = 60
+PROMO_MAX_AGE_DAYS = 21  # a promo search with no answer keeps the last file; three misses = stale
 
 # How the lists are grouped on the page: (key, label, Phosphor icon, category keys). A category
 # may sit in two groups (new cafes are cafes and new). Groups with no scored category are dropped.
@@ -152,6 +156,21 @@ def _run_time(run_id: str) -> datetime | None:
         return None
     y, mo, d, h, mi, s = (int(g) for g in m.groups())
     return datetime(y, mo, d, h, mi, s, tzinfo=UTC)
+
+
+def _current_promos(raw: dict[str, Any], run_at: datetime | None) -> dict[str, dict[str, Any]]:
+    """The saved deals still worth showing at ``run_at``: nothing from a file older than
+    PROMO_MAX_AGE_DAYS, no deal past its own end date."""
+    promos: dict[str, dict[str, Any]] = raw.get("promos") or {}
+    if not run_at:
+        return promos
+    try:
+        if run_at - datetime.fromisoformat(raw["found_at"]) > timedelta(days=PROMO_MAX_AGE_DAYS):
+            return {}
+    except (KeyError, TypeError, ValueError):
+        pass  # no readable date on the file: the end dates still apply
+    day = run_at.date().isoformat()
+    return {n: p for n, p in promos.items() if not p.get("ends") or str(p["ends"])[:10] >= day}
 
 
 def _curated(config: AppConfig) -> dict[str, Any]:
@@ -296,8 +315,8 @@ def build_site_data(
     labels = {c.key: c for c in config.categories.categories}
     data_dir = config.resolve(config.settings.paths.data_dir)
     promos_raw = read_json(data_dir / PROMOS_FILE) if (data_dir / PROMOS_FILE).exists() else {}
-    promos: dict[str, dict[str, Any]] = promos_raw.get("promos") or {}
     run_at = _run_time(run_id)
+    promos = _current_promos(promos_raw, run_at)
     all_runs = store.list_runs()
     bootstrap = all_runs[0].run_id if all_runs else None  # first run saw everything "new"
     curated = _curated(config)
@@ -368,7 +387,9 @@ def build_site_data(
         v = venues[vid]
         seen = _run_time(v.get("first_seen_run") or "")
         recent = bool(run_at and seen and run_at - seen <= timedelta(days=NEW_DAYS))
-        new = vid in new_ids or (recent and v.get("first_seen_run") != bootstrap)
+        since = (run_at - timedelta(days=NEW_ARTICLE_DAYS)).date().isoformat() if run_at else ""
+        dated = (v.get("earliest_evidence") or "")[:10] >= since  # ISO dates compare as text
+        new = vid in new_ids or (recent and dated and v.get("first_seen_run") != bootstrap)
         out_venues[vid] = _venue_row(
             config, v, pairs, new, promos.get(v["name"]), popular.get(v["name"])
         )

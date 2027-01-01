@@ -19,8 +19,8 @@ from sgfoodhunt.storage.runs import RunStore
 
 log = logging.getLogger(__name__)
 EVERY_DAYS = 7
-BATCH = 12  # venues per search call
-PER_PASS = 24  # two search calls a week
+BATCH = 4  # venues per search call (8 turns a call: see promos.BATCH)
+PER_PASS = 24  # six search calls a week
 CLOSED_FILE = "closed.json"  # read by the website (sgfoodhunt/site.py)
 
 SCHEMA = {
@@ -55,7 +55,12 @@ def _state(path: Any) -> dict[str, Any]:
         data = read_json(path)
     except Exception:
         data = {}
-    return {"checked": data.get("checked") or {}, "closed": data.get("closed") or {}}
+    return {
+        "checked": data.get("checked") or {},
+        "closed": data.get("closed") or {},
+        # dropped here until 2027-01-01, so the weekly gate never held and the check ran every day
+        "last_pass": data.get("last_pass"),
+    }
 
 
 def check_closed(
@@ -102,9 +107,11 @@ def run_recheck(
     names = tracked_names(config, store, latest.run_id, per_category=40)
     names = [n for n in names if n not in state["closed"]]
     names.sort(key=lambda n: state["checked"].get(n, ""))  # never checked first, then oldest
-    found = check_closed(ai, names[:PER_PASS], state["checked"], now.date().isoformat())
+    batch, today = names[:PER_PASS], now.date().isoformat()
+    found = check_closed(ai, batch, state["checked"], today)
+    done = sum(1 for n in batch if state["checked"].get(n) == today)  # only answered calls count
     state["closed"].update(found)
-    write_json(path, {**state, "last_pass": now.isoformat()})
-    return (
-        f"checked {min(len(names), PER_PASS)}, {len(found)} closed ({len(state['closed'])} in all)"
-    )
+    if done:  # no answer at all (API key capped, CLI down): the next run tries again
+        state["last_pass"] = now.isoformat()
+    write_json(path, state)
+    return f"checked {done} of {len(batch)}, {len(found)} closed ({len(state['closed'])} in all)"

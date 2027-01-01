@@ -52,6 +52,7 @@ class Venue:
     late_night: bool | None = None
     ph_closed: bool | None = None
     business_status: str | None = None
+    closed_on: str | None = None  # date of the blog post whose [Closed] marker set that status
     michelin: str | None = None
     hygiene_grade: str | None = None
     flags: dict[str, bool | None] = field(default_factory=dict)

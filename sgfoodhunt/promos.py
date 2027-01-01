@@ -19,7 +19,9 @@ from sgfoodhunt.storage.runs import RunStore
 
 log = logging.getLogger(__name__)
 PROMO_EVERY_DAYS = 7
-BATCH = 12  # venues per search call
+# venues per search call: a call gets 8 turns, so 12 names shared about 3 searches and came back
+# empty ten weeks in a row (2026-10-23 to 2026-12-30)
+BATCH = 4
 MAX_VENUES = 24
 STATE_FILE = "promos_state.json"
 PROMOS_FILE = "promos.json"  # latest deals, read by the website (sgfoodhunt/site.py)
@@ -86,14 +88,17 @@ def _valid(item: Any, wanted: dict[str, str], today: date) -> dict[str, Any] | N
     }
 
 
-def find_promos(
+def search_promos(
     ai: AiClient | None, names: list[str], today: date | None = None
-) -> dict[str, dict[str, Any]]:
-    """name -> promo for the venues that have one. One search call per BATCH venues, cached a day."""
+) -> tuple[dict[str, dict[str, Any]], int]:
+    """(name -> promo for the venues that have one, how many calls answered). One search call per
+    BATCH venues, cached a day. No answers at all means the search did not run (API key capped,
+    CLI down), which is not the same as "no promos"."""
     today = today or datetime.now(UTC).date()
     out: dict[str, dict[str, Any]] = {}
+    answered = 0
     if not ai or not ai.task_enabled("promo_search"):
-        return out
+        return out, answered
     names = list(dict.fromkeys(names))[:MAX_VENUES]
     for i in range(0, len(names), BATCH):
         chunk = names[i : i + BATCH]
@@ -103,12 +108,22 @@ def find_promos(
             + "\nFind current promotions for these venues."
         )
         answer = ai.ask("promo_search", SYSTEM, prompt, SCHEMA, web=True, ttl_days=1)
+        if answer is None:
+            continue
+        answered += 1
         wanted = {n.lower(): n for n in chunk}
-        for item in (answer or {}).get("promos", []):
+        for item in answer.get("promos", []):
             promo = _valid(item, wanted, today)
             if promo and promo["name"] not in out:
                 out[promo["name"]] = promo
-    return out
+    return out, answered
+
+
+def find_promos(
+    ai: AiClient | None, names: list[str], today: date | None = None
+) -> dict[str, dict[str, Any]]:
+    """name -> promo for the venues that have one."""
+    return search_promos(ai, names, today)[0]
 
 
 def promo_line(p: dict[str, Any]) -> str:
@@ -171,7 +186,9 @@ def send_promos(
         return "no runs yet"
     if not ai or not ai.task_enabled("promo_search"):
         return "AI layer off"
-    promos = find_promos(ai, tracked_names(config, store, latest.run_id))
+    promos, answered = search_promos(ai, tracked_names(config, store, latest.run_id))
+    if not answered:  # keep the last file and leave the week open: the next run tries again
+        return "no answer from the search, last promos kept"
     data_dir = config.resolve(config.settings.paths.data_dir)
     now = datetime.now(UTC).isoformat()
     write_json(data_dir / PROMOS_FILE, {"found_at": now, "run_id": latest.run_id, "promos": promos})

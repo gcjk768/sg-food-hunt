@@ -539,7 +539,16 @@ def test_not_a_place_and_hotel_guards(app_config: AppConfig) -> None:
         v.evidence = [Evidence(source_key="eatbook", url="https://x.test", category_keys=[key])]
         return hard_filter_reason(v, app_config.categories.get(key), s, today)
 
-    for bad in ("(CLOSED) Error 404", "Far East Plaza", "1", "North Singapore"):
+    for bad in (
+        "(CLOSED) Error 404",
+        "[Closed] Atelier GDMC X SEAL",
+        "[TEMPORARILY CLOSED] Zu Chuan Hot Pot @ The Curve",
+        "ChopeDeals: Save 10% at Arbora >",
+        "Make reservations for afternoon tea at The Lobby Lounge",
+        "Far East Plaza",
+        "1",
+        "North Singapore",
+    ):
         assert reason(bad) == "not a place to eat"
     # section headings of a one-venue article, saved as venues
     for bad in (
@@ -591,3 +600,69 @@ def test_registry_drops_a_website_that_is_the_blogs_own_page(tmp_path: Path) -> 
     write_json(tmp_path / "venues.json", {"next_id": 3, "venues": rows})
     reg = VenueRegistry(tmp_path / "venues.json")
     assert reg.venues["v1"].website is None and reg.venues["v2"].website == "https://other.test/"
+
+
+def test_a_shared_phone_needs_the_names_to_agree(tmp_path: Path) -> None:
+    """A hotel switchboard or a group hotline is shared by places that are not the same place: on
+    the phone alone RISE became "Marina Bay Sands" and PS.Cafe became Jypsy (119 of 122 merges in
+    the run of 2027-01-01)."""
+    reg = VenueRegistry(tmp_path / "venues.json")
+
+    def pair(n: int, kept: str, other: str) -> bool:
+        """True when ``other`` joins ``kept`` on their shared phone number."""
+        phone = f"+65 6000 {n:04d}"
+        reg.ingest([row("sethlui", kept, phone=phone)], RUN, {"sethlui"})
+        stats = reg.ingest([row("eatbook", other, phone=phone)], RUN, {"eatbook"})
+        return stats.created == 0
+
+    apart = [
+        ("Marina Bay Sands", "RISE"),
+        ("Jypsy", "PS.Cafe"),
+        ("Tien Court", "Princess Terrace, Copthorne King’s Hotel – Cheap high tea"),
+        ("Dusit Thani Laguna Singapore", "Greenhouse (Dusit Thani Laguna Singapore)"),
+        ("Arbora @ Mount Faber Peak", "Dusk @ Mount Faber Park"),
+        ("The Alkaff Mansion", "Wildseed Cafe @ The Alkaff Mansion – Green conservatory"),
+    ]
+    same = [  # a tagline or an outlet after the name, another spelling, an abbreviation
+        ("Bread Yard", "Breadyard – premium selection of freshly baked brunch"),
+        ("Sospiri", "Restaurant Sospiri (IOI Central Boulevard Towers)"),
+        ("Lavo Italian Restaurant & Rooftop Bar", "LAVO – 57th-floor diner atop MBS"),
+        ("Jiak Modern Tsechar", "Jiak Modern Tzechar @ Hillv2"),
+        ("Keng Eng Kee Seafood", "KEK Seafood"),
+    ]
+    assert [p for i, p in enumerate(apart) if pair(i, *p)] == []
+    assert [p for i, p in enumerate(same, 100) if not pair(i, *p)] == []
+
+
+def test_a_shared_phone_finds_the_right_one_of_its_venues(tmp_path: Path) -> None:
+    reg = VenueRegistry(tmp_path / "venues.json")
+    phone = "+65 6000 0001"
+    for name in ("Spago", "RISE"):
+        reg.ingest([row("sethlui", name, phone=phone)], RUN, {"sethlui"})
+    late = row("eatbook", "Spago Dining Room – Wolfgang Puck at MBS", phone=phone)
+    assert reg.ingest([late], RUN, {"eatbook"}).created == 0
+    assert [len(v.evidence) for v in reg.venues.values()] == [2, 1]
+
+
+def test_a_closed_marker_counts_for_its_outlet_until_a_newer_post(tmp_path: Path) -> None:
+    def post(source: str, day: str, postal: str | None, status: str | None = None) -> dict:
+        return row(
+            source, "Atelier", postal_code=postal, business_status=status,
+            extra={"published_at": day},
+        )  # fmt: skip
+
+    def status_after(*posts: dict) -> str | None:
+        reg = VenueRegistry(tmp_path / f"{len(list(tmp_path.iterdir()))}.json")
+        for p in posts:
+            reg.ingest([p], RUN, {"sethlui", "eatbook"})
+        reg.save()
+        return next(iter(reg.venues.values())).business_status
+
+    shut = "CLOSED_PERMANENTLY"
+    opened = post("sethlui", "2026-03-01", "018974")
+    assert status_after(opened, post("eatbook", "2026-06-01", "018974", shut)) == shut
+    # an older post says closed, a newer one lists it: open, in whichever order they are read
+    old = post("eatbook", "2025-06-01", "018974", shut)
+    assert status_after(opened, old) is None and status_after(old, opened) is None
+    # a closure without an address does not close the outlet we have one for
+    assert status_after(opened, post("eatbook", "2026-06-01", None, shut)) is None
