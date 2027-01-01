@@ -1,5 +1,5 @@
 # SG Food Hunt on the NAS (Dockge stack). Weekly run; the diff goes to the owner Channel topic 159 (Food Hunt).
-# Claude: log in once from the container terminal (`claude`, then /login), same as trading-desk.
+# Claude: the API key in .env, through the /fb wrapper. No login is kept in this stack.
 services:
   sgfoodhunt:
     networks: [default, scrape-net]   # shared Playwright server ws://playwright:3000/
@@ -7,10 +7,11 @@ services:
       context: . # this folder is the source of truth (nas-sync pushes it to GitHub main); bump the tag to rebuild
       args:
         WITH_CLAUDE: "true"
-    image: sgfoodhunt:20270101-hunt
+    image: sgfoodhunt:20270101-sec
     container_name: sgfoodhunt
-    # uid 0 keeps the shared Claude login (/app/claude-config: root 600, rewritten by trading-desk) usable;
-    # gid 10 (admin) + umask 002 in the entrypoint make every written file editable by the owner (664/775).
+    # uid 0 only because the files under ./data and ./logs are root's (about 10,500 on 2027-01-01): chown
+    # them to 1000:10 first, then this can be "1000:10". The old reason, a Claude login shared with
+    # trading-desk, is gone. gid 10 (admin) + umask 002 in the entrypoint keep new files editable by the owner.
     user: "0:10"
     restart: unless-stopped
     env_file: .env # TELEGRAM_BOT_TOKEN (+ optional GOOGLE_PLACES_API_KEY etc.)
@@ -37,8 +38,11 @@ services:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./social_exports:/app/social_exports
-      - /volume1/docker/trading-desk/.home/.claude:/app/claude-config # Claude CLI login lives here
+      - ./claude-config:/app/claude-config # the CLI's own state. Never another app's Claude folder: until 2027-01-01 this was trading-desk's, read-write
       - "/volume1/<USER>/Obsidian/SG Food Hunt:/app/vault/SG Food Hunt" # this app folder only
+      # The image declares these folders as VOLUMEs, so a plain `up -d` hands a mount that was taken out of
+      # this file on from the old container: /app/vault stayed the whole Obsidian tree until 2027-01-01.
+      # After removing or narrowing a mount: `docker compose up -d -V sgfoodhunt`, then read `docker inspect`.
     stdin_open: true # so the Dockge terminal can run `claude` interactively
     tty: true
     mem_limit: 1536m

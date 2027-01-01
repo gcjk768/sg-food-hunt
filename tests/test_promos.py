@@ -69,6 +69,12 @@ def test_only_sourced_current_deals_for_asked_venues() -> None:
     assert ai.calls[0][1] == {"web": True, "ttl_days": 1}
 
 
+def test_a_deal_line_is_cut_short() -> None:
+    ai = FakeAi([p("Lime", deal="1-for-1 " + "x" * 400)])
+    out = find_promos(ai, ["Lime"], TODAY)  # type: ignore[arg-type]
+    assert len(out["Lime"]["deal"]) == 150 and out["Lime"]["deal"].startswith("1-for-1 ")
+
+
 def test_batches_and_off_switch() -> None:
     names = [f"Place {i}" for i in range(BATCH + 3)]
     ai = FakeAi([])

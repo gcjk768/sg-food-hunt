@@ -22,6 +22,7 @@ PROMO_EVERY_DAYS = 7
 # venues per search call: a call gets 8 turns, so 12 names shared about 3 searches and came back
 # empty ten weeks in a row (2026-10-23 to 2026-12-30)
 BATCH = 4
+DEAL_MAX = 150  # characters kept of a deal line
 MAX_VENUES = 24
 STATE_FILE = "promos_state.json"
 PROMOS_FILE = "promos.json"  # latest deals, read by the website (sgfoodhunt/site.py)
@@ -70,7 +71,9 @@ def _valid(item: Any, wanted: dict[str, str], today: date) -> dict[str, Any] | N
     if not isinstance(item, dict):
         return None
     name = wanted.get(str(item.get("name", "")).strip().lower())
-    url, deal = str(item.get("url") or ""), str(item.get("deal") or "").strip()
+    # The deal line is written by a model that has just read web pages, and it goes on the website
+    # as it is: keep the one short line that was asked for, whatever a page talked it into.
+    url, deal = str(item.get("url") or ""), str(item.get("deal") or "").strip()[:DEAL_MAX]
     if not (name and deal and url.startswith("https://")):
         return None
     ends = item.get("ends")
