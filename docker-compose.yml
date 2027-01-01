@@ -7,7 +7,7 @@ services:
       context: . # this folder is the source of truth (nas-sync pushes it to GitHub main); bump the tag to rebuild
       args:
         WITH_CLAUDE: "true"
-    image: sgfoodhunt:20270101-sec
+    image: sgfoodhunt:20270101-data
     container_name: sgfoodhunt
     # uid 0 only because the files under ./data and ./logs are root's (about 10,500 on 2027-01-01): chown
     # them to 1000:10 first, then this can be "1000:10". The old reason, a Claude login shared with

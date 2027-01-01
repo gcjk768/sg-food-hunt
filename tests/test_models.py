@@ -6,6 +6,7 @@ from sgfoodhunt.models import (
     SearchQuery,
     VenueCandidate,
     clean_snippet,
+    contact_fields,
     extract_phone,
     extract_postal_code,
 )
@@ -71,3 +72,26 @@ def test_candidate_to_row_is_json_friendly() -> None:
     assert row["page_url"] == "https://x" and "page" not in row
     assert row["confidence"] == 1.0  # clamped
     assert row["captured_at"].endswith("+00:00")
+
+
+@pytest.mark.parametrize(
+    ("website", "phone", "expected"),
+    [
+        ("https://porta.test/", None, ("https://porta.test/", None)),
+        ("tel:+65 80000001", None, (None, "+65 8000 0001")),
+        ("tel:%2B6580000001", None, (None, "+65 8000 0001")),
+        ("tel:+65 31298557", None, (None, "+65 3129 8557")),  # 3: an internet line
+        ("tel: 64633365", "+65 6475 3128", (None, "+65 6475 3128")),  # a known number stays
+        ("shop.regentsingapore.com.sg", None, ("https://shop.regentsingapore.com.sg", None)),
+        ("/read/singapore-restaurants-best-views/", None, (None, None)),
+        ("/cdn-cgi/l/email-protection#80d0", None, (None, None)),
+        ("u068674@hotel.com", None, (None, None)),
+        ("#mott32", None, (None, None)),
+        ("index.html", None, (None, None)),
+        (None, None, (None, None)),
+    ],
+)
+def test_contact_fields(
+    website: str | None, phone: str | None, expected: tuple[str | None, str | None]
+) -> None:
+    assert contact_fields(website, phone) == expected

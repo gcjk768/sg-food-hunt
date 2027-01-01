@@ -6,12 +6,19 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import unquote
 
 BusinessStatus = Literal["OPERATIONAL", "CLOSED_TEMPORARILY", "CLOSED_PERMANENTLY"]
 
 POSTAL_RE = re.compile(r"(?<!\d)(?:Singapore\s*|S\(?)?(\d{6})\)?(?!\d)", re.IGNORECASE)
 PHONE_RE = re.compile(r"(?<!\d)(?:\+65[\s-]?)?([689]\d{3})[\s-]?(\d{4})(?!\d)")
 SNIPPET_MAX = 300
+# a link label set as a heading: "ChopeDeals: Save up to 30% at PORTA >", "Make a reservation at ..."
+LINK_TEXT_RE = re.compile(r"\s*(?:chope(?:\s*deals?)?\s*:|make a reservation\b)", re.IGNORECASE)
+# a number in a "tel:" link is a phone for sure, so the 3xxx xxxx internet lines count here too
+TEL_LINK_RE = re.compile(r"tel:(?:\+?65)?([3689]\d{3})(\d{4})", re.IGNORECASE)
+# a link written without its scheme; the endings keep "index.html" and e-mail addresses out
+BARE_HOST_RE = re.compile(r"(?:[a-z0-9-]+\.)+(?:com|net|org|sg)(?:/\S*)?", re.IGNORECASE)
 
 
 def utcnow_iso() -> str:
@@ -56,6 +63,11 @@ def is_date_only(name: str) -> bool:
     return any(w in _MONTHS for w in words) or bool(re.fullmatch(r"(?:19|20)\d\d", "".join(words)))
 
 
+def not_a_venue(name: str) -> bool:
+    """Month headings and link labels: refused as a candidate, and retired when already stored."""
+    return is_date_only(name) or bool(LINK_TEXT_RE.match(name))
+
+
 def extract_postal_code(text: str | None) -> str | None:
     """Return the first Singapore six digit postal code in ``text``."""
     if not text:
@@ -71,6 +83,18 @@ def extract_phone(text: str | None) -> str | None:
     if not match:
         return None
     return f"+65 {match.group(1)} {match.group(2)}"
+
+
+def contact_fields(website: str | None, phone: str | None) -> tuple[str | None, str | None]:
+    """(website, phone) with only a web address as the website. Articles also link "tel:" numbers
+    (kept as the phone when there is none), pages by bare path, and hidden e-mail addresses."""
+    link = (website or "").strip()
+    if link.lower().startswith("tel:"):
+        tel = TEL_LINK_RE.fullmatch(re.sub(r"[\s().-]", "", unquote(link)))
+        return None, phone or (f"+65 {tel.group(1)} {tel.group(2)}" if tel else None)
+    if BARE_HOST_RE.fullmatch(link):
+        link = f"https://{link}"
+    return (link if link.lower().startswith(("http://", "https://")) else None), phone
 
 
 def clean_snippet(text: str | None, limit: int = SNIPPET_MAX) -> str | None:
@@ -138,7 +162,7 @@ class VenueCandidate:
         self.name = re.sub(r"\s+", " ", self.name).strip()
         if not self.name:
             raise ValueError("candidate name must not be empty")
-        if is_date_only(self.name):
+        if not_a_venue(self.name):
             raise ValueError(f"not a venue name: {self.name!r}")
         if self.postal_code is None:
             self.postal_code = extract_postal_code(self.address)

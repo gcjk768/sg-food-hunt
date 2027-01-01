@@ -31,7 +31,7 @@ from rapidfuzz import fuzz
 from sgfoodhunt.config import AppConfig
 from sgfoodhunt.dedup.venue import Evidence, Venue
 from sgfoodhunt.http.cache import read_json, write_json
-from sgfoodhunt.models import is_date_only
+from sgfoodhunt.models import contact_fields, not_a_venue
 from sgfoodhunt.normalise import (
     name_key,
     normalise_cuisines,
@@ -246,6 +246,8 @@ class VenueRegistry:
                 if name_score(key, match_key(a), (venue.name, strip_news_wording(a) or a))
                 >= self.fuzzy_threshold
             ]
+            # saved before the rule that a website is a web address
+            venue.website, venue.phone = contact_fields(venue.website, venue.phone)
             if venue.website and urlsplit(venue.website).netloc in {
                 urlsplit(e.url or "").netloc for e in venue.evidence
             }:  # saved before the blog scraper stopped taking the blog's own links
@@ -521,6 +523,8 @@ class VenueRegistry:
         )
         for row in ordered:
             stats.sightings += 1
+            website, phone = contact_fields(row.get("website"), row.get("phone"))
+            row = {**row, "website": website, "phone": phone}
             extra = row.get("extra") or {}
             vid, method, score = self.find(row)
             if vid is None:
@@ -566,7 +570,7 @@ def prune_blog_evidence(registry: VenueRegistry, config: AppConfig) -> int:
             cats_of.setdefault(q, set()).add(cat.key)
     dropped = 0
     for venue in registry.venues.values():
-        if is_date_only(venue.name):  # a month heading saved as a venue by an older scraper
+        if not_a_venue(venue.name):  # a heading saved as a venue by an older scraper
             dropped += len(venue.evidence)
             venue.evidence = []
             continue

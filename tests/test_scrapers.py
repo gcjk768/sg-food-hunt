@@ -55,6 +55,30 @@ async def test_blog_scraper_extracts_venues(make_scraper, fake_session: FakeSess
     assert not any("no article links" in w for w in result.warnings)
 
 
+async def test_blog_takes_a_web_address_not_a_phone_link(
+    make_scraper, fake_session: FakeSession
+) -> None:
+    """The first link of an entry was taken as the website even when it was "tel:" or a bare path."""
+    scraper, _ = make_scraper(
+        "sethlui",
+        search_url="https://example-blog.test/?s={query}",
+        base_url="https://example-blog.test",
+    )
+    page = fixture_text("blog_article.html")
+    site = '<a href="https://www.tiongbahrubakery.com'
+    assert page.count(site) == 1
+    page = page.replace(
+        site, '<a href="/read/x/">More</a> <a href="tel:+6562203430">Call</a> ' + site
+    )
+    fake_session.add(
+        "https://example-blog.test/?s=romantic+cafes+Singapore", fixture_text("blog_search.html")
+    )
+    fake_session.add("https://example-blog.test/best-romantic-cafes-singapore/", page)
+    result = await scraper.search(Q)
+    tbb = result.candidates[0]
+    assert tbb.website == "https://www.tiongbahrubakery.com" and tbb.phone == "+65 6220 3430"
+
+
 async def test_blog_search_retries_with_the_querys_own_words(
     make_scraper, fake_session: FakeSession
 ) -> None:

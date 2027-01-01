@@ -668,3 +668,21 @@ def test_a_closed_marker_counts_for_its_outlet_until_a_newer_post(tmp_path: Path
     assert status_after(opened, old) is None and status_after(old, opened) is None
     # a closure without an address does not close the outlet we have one for
     assert status_after(opened, post("eatbook", "2026-06-01", None, shut)) is None
+
+
+def test_registry_keeps_only_web_addresses_as_website(tmp_path: Path) -> None:
+    """Both for venues saved before the rule and for the rows of an older run that is ranked again."""
+    from sgfoodhunt.http.cache import write_json
+
+    saved: list[dict[str, Any]] = [
+        {"id": "v1", "name": "Andong Zzimdak", "website": "tel:+65 80000001", "evidence": []},
+        {"id": "v2", "name": "Entrepot", "website": "/cdn-cgi/l/email-protection", "evidence": []},
+    ]
+    write_json(tmp_path / "venues.json", {"next_id": 3, "venues": saved})
+    reg = VenueRegistry(tmp_path / "venues.json")
+    reg.ingest([row("sethlui", "Porta", website="tel: 65938855")], RUN, {"sethlui"})
+    assert [(v.website, v.phone) for v in reg.venues.values()] == [
+        (None, "+65 8000 0001"),
+        (None, None),
+        (None, "+65 6593 8855"),
+    ]

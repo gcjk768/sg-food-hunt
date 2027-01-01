@@ -142,3 +142,23 @@ def test_parse_json_ld_restaurants() -> None:
     assert luna.address == "1 Fullerton Road, Singapore, 049213"
     assert luna.rating == 4.6 and luna.review_count == 812 and luna.cuisine == ["Italian"]
     assert cards[1].cuisine == ["Chinese", "Seafood"]
+
+
+def test_a_deal_heading_stays_inside_the_places_own_entry() -> None:
+    """Seth Lui puts a deals link in an h3 above the address. It took the address for itself, so the
+    list showed "ChopeDeals: Save up to 30% at PORTA >" and Porta was lost (found 2027-01-01)."""
+    deal = "<h3><a href='https://shop.chope.co/products/porta'>{}</a></h3>"
+    soup = soup_of(
+        "<article><h2>2. Porta</h2><p>European plates in a bright dining room.</p>"
+        + deal.format("ChopeDeals: Save up to 30% at PORTA &gt;")
+        + "<div></div><p>1 Unity Street, Singapore 237983 +65 6593 8855</p>"
+        + "<h2>3. Bakalaki</h2><p>A Greek taverna.</p>"
+        + deal.format("Chope: Save 20% at Bakalaki")
+        + "<h3>Make a reservation at Bakalaki outlets</h3><p>38A Martin Road, Singapore 239072</p></article>"
+    )
+    entries = extract_listicle_entries(soup)
+    assert [(e.name, e.postal_code) for e in entries] == [
+        ("Porta", "237983"),
+        ("Bakalaki", "239072"),
+    ]
+    assert entries[0].phone == "+65 6593 8855" and entries[0].links == []

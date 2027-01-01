@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Tag
 
-from sgfoodhunt.models import BusinessStatus, extract_phone, extract_postal_code
+from sgfoodhunt.models import LINK_TEXT_RE, BusinessStatus, extract_phone, extract_postal_code
 
 ADDRESS_RE = re.compile(
     r"(?:Address\s*[:：]\s*)?((?:\d{1,4}[A-Z]?\s+)?[#\w][\w\s,'.\-#/()]{4,120}?Singapore\s*\d{6})",
@@ -232,7 +232,11 @@ def extract_listicle_entries(
     that include an address line with a six digit postal code.
     """
     entries: list[ListicleEntry] = []
-    headings = [h for h in article.find_all(list(heading_tags)) if _block_text(h)]
+    headings = [
+        h
+        for h in article.find_all(list(heading_tags))
+        if (text := _block_text(h)) and not LINK_TEXT_RE.match(text)
+    ]
     for heading in headings:
         raw = _block_text(heading)
         info = ""
@@ -246,6 +250,8 @@ def extract_listicle_entries(
         for sib in heading.next_siblings:
             if isinstance(sib, Tag):
                 if sib.name in heading_tags:
+                    if LINK_TEXT_RE.match(_block_text(sib)):
+                        continue  # a deals link above the address: still the same place
                     break
                 nested = sib.find(list(heading_tags))
                 if nested is not None:

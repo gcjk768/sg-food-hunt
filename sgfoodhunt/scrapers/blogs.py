@@ -12,7 +12,7 @@ from typing import ClassVar
 from urllib.parse import urlsplit
 
 from sgfoodhunt.ai.tasks import extract_listicle
-from sgfoodhunt.models import ScrapeResult, SearchQuery, SourcePage
+from sgfoodhunt.models import ScrapeResult, SearchQuery, SourcePage, contact_fields
 from sgfoodhunt.scrapers.base import BaseScraper, ScraperContext
 from sgfoodhunt.scrapers.html import (
     CLOSED_MARKER_RE,
@@ -367,23 +367,24 @@ class ListicleBlogScraper(BaseScraper):
             title_status = closed_status(title)
             subject = CLOSED_MARKER_RE.sub("", title).lower()
             for entry in venue_entries:
-                website = next(
-                    (
+                website, phone = None, entry.phone
+                for href in entry.links:
+                    link, phone = contact_fields(href, phone)
+                    # the blog's own links (related articles) are not the venue's site
+                    if (
                         link
-                        for link in entry.links
-                        # the blog's own links (related articles) are not the venue's site
-                        if urlsplit(link).netloc != urlsplit(url).netloc
+                        and not website
+                        and urlsplit(link).netloc != urlsplit(url).netloc
                         and not re.search(r"(maps\.|goo\.gl|instagram|facebook|tiktok)", link)
-                    ),
-                    None,
-                )
+                    ):
+                        website = link
                 cand = self.candidate(
                     entry.name,
                     source_ref=f"{url}#{entry.name}",
                     name_zh=entry.name_zh,
                     address=entry.address,
                     postal_code=entry.postal_code,
-                    phone=entry.phone,
+                    phone=phone,
                     website=website,
                     price_text=entry.price_text,
                     opening_hours={"text": entry.hours} if entry.hours else None,

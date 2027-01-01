@@ -370,6 +370,10 @@ def test_stale_blog_evidence_pruned(tmp_path: Path) -> None:
     assert prune_blog_evidence(reg, config) == 1
     assert reg.venues["v2"].evidence == [first]
     assert strip_news_wording("ION Orchard Food Opera reopens") == "ION Orchard Food Opera"
+    # the text of a deals link, saved as a place by an older scraper, loses its evidence too
+    deal = Venue(id="v3", name="ChopeDeals: Save up to 30% at PORTA >", evidence=[real])
+    reg.venues["v3"] = deal
+    assert prune_blog_evidence(reg, config) == 1 and deal.evidence == []
 
 
 def test_month_headings_are_not_venues() -> None:
