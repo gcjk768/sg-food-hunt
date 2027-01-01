@@ -24,11 +24,12 @@ STATE_FILE = "occasion_state.json"
 
 
 def is_buffet(v: Any) -> bool:
-    """True when the name, cuisine or summary says buffet (works on a Venue or its dict)."""
+    """True when the name, a heading, cuisine or summary says buffet (works on a Venue or its dict)."""
     get = v.get if isinstance(v, dict) else lambda k, d=None: getattr(v, k, d)
     text = " ".join(
         [
             str(get("name", "") or ""),
+            " ".join(get("aliases", None) or []),  # the headings it was found under
             " ".join(get("cuisine", None) or []),
             str(get("summary", "") or ""),
         ]

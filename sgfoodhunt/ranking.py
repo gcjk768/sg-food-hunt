@@ -27,6 +27,7 @@ from sgfoodhunt.reporting.memory import (
     venue_memory,
 )
 from sgfoodhunt.reporting.venue_notes import (
+    move_renamed_notes,
     read_personal_notes,
     venue_note_name,
     write_category_notes,
@@ -196,6 +197,8 @@ async def rank_run(
         for vid, b in social_stats.buzz.items()
     }
     vault.ensure()
+    if moved := move_renamed_notes(vault, venues):
+        log.info("vault: %d notes moved to a venue's new name", moved)
     if prices_estimated:
         left = len(unpriced) - prices_estimated
         log.info("price tiers estimated for %d venues (%d left)", prices_estimated, left)

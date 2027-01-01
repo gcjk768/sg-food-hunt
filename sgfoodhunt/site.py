@@ -142,10 +142,18 @@ CUISINES = [
 ]  # fmt: skip
 
 
-def _cuisines(row: dict[str, Any]) -> list[str]:
-    """The ``CUISINES`` labels a site row matches, in that order."""
+def _cuisines(row: dict[str, Any], aliases: list[str] | None = None) -> list[str]:
+    """The ``CUISINES`` labels a site row matches, in that order. ``aliases`` are the headings it
+    was found under: "Cake Spade - Pastel pink cake shop" says more than the name."""
     blob = " ".join(
-        [row["name"], *row["cuisine"], row["summary"] or "", *row["dishes"], *row["tags"]]
+        [
+            row["name"],
+            *(aliases or []),
+            *row["cuisine"],
+            row["summary"] or "",
+            *row["dishes"],
+            *row["tags"],
+        ]
     )
     return [label for label, rx in CUISINES if re.search(rx, blob, re.I)]
 
@@ -410,7 +418,8 @@ def build_site_data(
         names = {out_venues[v]["name"].lower() for v in picked}
         for r in (hunt or {}).get("ranked", []):
             v = out_venues[r["id"]]
-            blob = " ".join([v["name"], *v["cuisine"], v["summary"] or "", *v["dishes"]])
+            headings = venues[r["id"]].get("aliases") or []
+            blob = " ".join([v["name"], *headings, *v["cuisine"], v["summary"] or "", *v["dishes"]])
             if (
                 r["id"] not in picked
                 and v["name"].lower() not in names
@@ -425,8 +434,8 @@ def build_site_data(
                            for r, vid in enumerate(picked, 1)],
             }  # fmt: skip
             groups.append({"key": key, "label": label, "icon": icon, "categories": [key]})
-    for row in out_venues.values():
-        row["cuisines"] = _cuisines(row)
+    for vid, row in out_venues.items():
+        row["cuisines"] = _cuisines(row, (venues.get(vid) or {}).get("aliases"))
 
     diff_path = run_dir / "diff.json"
     diff = read_json(diff_path) if diff_path.exists() else {}

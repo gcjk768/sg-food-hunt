@@ -7,6 +7,7 @@ Vault layout (inside ``vault_dir / vault_folder``)::
     Categories/<Category>.md    top 15 and full ranking per category (stage 2+)
     Runs/<run_id>.md            run summary and diff report
     Activity/YYYY/MM/YYYY-MM-DD.md  movement log, one line per event (reporting/memory.py)
+    Archive/<Venue>.md          old note of a venue that was merged into another one
     Sources.md                  source registry with robots / ToS status
 
 User edits survive regeneration: frontmatter keys ``status``, ``my_rating``, ``my_comment``,
@@ -30,6 +31,7 @@ VENUES = "Venues"
 CATEGORIES = "Categories"
 RUNS = "Runs"
 ACTIVITY = "Activity"
+ARCHIVE = "Archive"  # notes of venues merged into another one
 
 
 class Vault:

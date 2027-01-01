@@ -85,16 +85,10 @@
    "Moonlight Hor Fun",
    "Hot Plate Tofu"
   ],
-  "Hua Ting Restaurant – healthy yusheng shaped in an ox": [
+  "Hua Ting Restaurant": [
    "Peking Duck",
    "Fish Maw Soup",
    "Baked Lobster"
-  ],
-  "Nobu Singapore – Famous Japanese restaurant from NYC": [
-   "Black Cod Miso",
-   "Yellowtail Jalapeño",
-   "Rock Shrimp Tempura",
-   "New Style Sashimi"
   ],
   "Xin Wang Hong Kong Café 新旺香港茶餐厅 (One@KentRidge)": [
    "Egg Tart",
@@ -170,7 +164,7 @@
    "Dry Beef Noodles",
    "Beef Ball Noodles"
   ],
-  "Inspirasi: Soto Ayam, Mee Soto, Chicken Porridge ($2.50)": [
+  "Inspirasi": [
    "Soto Ayam",
    "Mee Soto",
    "Chicken Porridge"
@@ -2010,60 +2004,60 @@
    "Roasted Chicken Rice",
    "Carrot Cake"
   ],
-  "Le Matin Pâtisserie – Iconic pastry shop by Michelin chef": [
+  "Le Matin Pâtisserie": [
    "Escargot Escargot",
    "Fermented Mushroom Quiche",
    "Kouign Amann",
    "Canelé",
    "Pistachio Escargot"
   ],
-  "Keong Saik Bakery Holland Village – Kopitiam shophouse": [
+  "Keong Saik Bakery Holland Village": [
    "Chendol Delight",
    "Sor Hei",
    "Miso Kouign-Amann",
    "Basque Burnt Cheesecake",
    "Black Sesame Croissant"
   ],
-  "Haus217 – Japanese-style pop-up cafe": [
+  "Haus217": [
    "Fennel-Scented Meatballs",
    "Bolognese",
    "Matcha Canelé",
    "Hojicha Roll"
   ],
-  "State of Affairs – Coffee from 6am at Upper Thomson": [
+  "State of Affairs": [
    "Loaded Croquettes",
    "Miso Butter Salmon Fettuccine",
    "Grilled Cheese with Tomato Soup",
    "Smoked Banana Bread",
    "Mont Blanc"
   ],
-  "Pazzion Cafe – Opened by shoe brand": [
+  "Pazzion Cafe": [
    "The Fab Burger",
    "Big Fabulous Breakfast",
    "Braised Beef Cheeks",
    "Cold Truffle Pasta",
    "Triple Cheese Sandwich"
   ],
-  "DAWN – Quiet coffee bar in the CBD": [
+  "DAWN": [
    "Pandan Coconut Loaf Cake",
    "Walnut Banana Bread",
    "Lemon Pound Loaf Cake",
    "Ham & Cheese Toastie"
   ],
-  "Surrey Hills Grocer Cafe – Alfresco cafe in Jurong with OZ vibes": [
+  "Surrey Hills Grocer Cafe": [
    "Crayfish Benny",
    "Hot Honey Fried Chicken Waffle",
    "Tasmanian Salmon",
    "Wagyu Bolognese",
    "Truffle Pasta"
   ],
-  "NOX – “Surprise” menu with visually impaired hosts": [
+  "NOX": [
    "Braised Wagyu Short Ribs",
    "Seared Ahi Tuna",
    "Beef Cheek Croquettes",
    "Pan-Seared Scallops"
   ],
-  "Sonny’s Pizzeria – New York-style pizza parlour": [
+  "Sonny’s Pizzeria": [
    "Pepperoni Pizza",
    "GM Pizza",
    "Sausage Pizza",
@@ -2203,14 +2197,14 @@
    "Kimcheese Fried Rice",
    "US Prime Short Rib"
   ],
-  "The Food Peeps – Retro shophouse cafe with brunch fare": [
+  "The Food Peeps": [
    "Rendang on Toast",
    "Big Breakfast Club",
    "Hong Kong Breakfast Bagelwich",
    "Omelette Crepe",
    "Prawn & Avocado on Toast"
   ],
-  "Off Track – Retro bar with Pan-Asian food & cocktails": [
+  "Off Track": [
    "SF-style Garlic Noodles",
    "Dashi Mascarpone Dip with Sourdough",
    "Eggplant Fries",
@@ -2294,7 +2288,7 @@
    "Pinsa Napoli",
    "Trapizza Linguine"
   ],
-  "AN Omakase Singapore: S$61 off AN Omakase’s S$238 menu": [
+  "AN Omakase Singapore": [
    "Amaebi with Torched Foie Gras",
    "Otoro with Caviar",
    "Uni Handroll",
@@ -2787,48 +2781,48 @@
    "Crab cakes",
    "Shakshuka"
   ],
-  "Cafe Monochrome – Monochromatic backdrop": [
+  "Cafe Monochrome": [
    "Truffle Cream Pasta",
    "Chilli Crab Pasta",
    "Youtiao Ice Cream",
    "Truffle fries"
   ],
-  "Good Bites – Outdoor cafe with neon signs & fairy lights": [
+  "Good Bites": [
    "Tom Yum Seafood Pasta",
    "Lamb chop",
    "Sharing platter",
    "Chilli Softshell Crab Pasta"
   ],
-  "GIG Cafe – All-pink high tea cafe with hanging flowers": [
+  "GIG Cafe": [
    "High Tea Set",
    "Creamy Scallop Pink Rose Pasta",
    "GIG Big Breakfast",
    "Bacon Carbonara"
   ],
-  "Queic – Yellow & brown-themed cheesecake boutique": [
+  "Queic": [
    "Signature Cheesecake",
    "Basque Burnt Cheesecake",
    "Ube Cheesecake"
   ],
-  "Singapore Chocolate – Blue-themed Parisian chocolate bar": [
+  "Singapore Chocolate": [
    "Pain au chocolat",
    "Hot chocolate",
    "Smoked salmon avocado salad",
    "Thai tuna salad croissant"
   ],
-  "Coach Cafe – Pastel yellow & pink cafe with artisanal coffee": [
+  "Coach Cafe": [
    "Classic Pancakes",
    "All American Cheeseburger",
    "Chicken & Waffles",
    "Coach Hot Chocolate"
   ],
-  "Cafe Kreams – Korean cafe with a canopy of autumn-coloured leaves": [
+  "Cafe Kreams": [
    "Dalgona Latte",
    "Tiramisu",
    "Strawberry cream crepe",
    "Scones"
   ],
-  "Prairie by Craftsmen – Botanical brunch spot with coral & cream tones": [
+  "Prairie by Craftsmen": [
    "Beef Breakfast",
    "Prairie Breakfast",
    "Hummus Sourdough",
@@ -2847,13 +2841,13 @@
    "Orange meringue pie",
    "Fried cauliflower wings"
   ],
-  "Blue Balls Bike Cafe – Bicycle-friendly cafe open till 12am": [
+  "Blue Balls Bike Cafe": [
    "Blue Balls Burger",
    "Slip Stream Bolognese",
    "Fish and chips",
    "Seafood cioppino"
   ],
-  "Zen Cafe – Vegetarian cafe in a monastery": [
+  "Zen Cafe": [
    "Mushroom soup",
    "Herbal noodle soup",
    "Cream of tomato soup"
@@ -5090,16 +5084,16 @@
   "Ground Floor Coffee",
   "White Rabbit @ Dempsey Hill",
   "Roast @ One Rochester",
-  "Tourterelle Cafe – Quirky paintings with Parisian vibe",
-  "Soul Coffee – Robot barista & “underwater” photo ops",
-  "(Temporarily Closed) Brown Butter – Pink cafe with dreamy vibes",
+  "Tourterelle Cafe",
+  "Soul Coffee",
+  "(Temporarily Closed) Brown Butter",
   "North Singapore",
   "West Singapore",
   "1",
-  "SweeT.Rex – 1",
+  "SweeT.Rex",
   "Bugis+",
-  "Am I Addicted – Korean vegetarian cafe and pottery studio",
-  "CoComelon Cafe – Themed pop-up cafe open till April 2022",
+  "Am I Addicted",
+  "CoComelon Cafe",
   "Two Bakers",
   "Starter Lab",
   "Luxe Singapore",
@@ -5118,6 +5112,8 @@
   "Swee Lee Clarke Quay",
   "Cygnet Bar",
   "Kampung Kitchen",
-  "Details at a glance"
+  "Details at a glance",
+  "Price breakdown of rooftop bars in Singapore",
+  "North-East/East Singapore"
  ]
 }

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from sgfoodhunt.scrapers.html import (
     CardSelectors,
     absolute_links,
@@ -16,6 +18,7 @@ from sgfoodhunt.scrapers.html import (
     parse_json_ld_restaurants,
     soup_of,
     split_chinese_name,
+    strip_news_wording,
 )
 from tests.conftest import fixture_text
 
@@ -162,3 +165,41 @@ def test_a_deal_heading_stays_inside_the_places_own_entry() -> None:
         ("Bakalaki", "239072"),
     ]
     assert entries[0].phone == "+65 6593 8855" and entries[0].links == []
+
+
+@pytest.mark.parametrize(
+    ("heading", "name"),
+    [  # all live headings, 2027-01-01
+        ("Cafe Kreams – Korean cafe with a canopy of autumn-coloured leaves", "Cafe Kreams"),
+        ("Summerhill — private dome dining", "Summerhill"),
+        ("JiangHu Hotpot – claw machine with over 130 titles", "JiangHu Hotpot"),
+        ("Gibson: For craft cocktail connoisseurs", "Gibson"),
+        ("Mama Shelter Singapore: $30++ per person high tea", "Mama Shelter Singapore"),
+        ("Milano Pizza & Wine – 400°C “Sicilian Grandma Pizza”", "Milano Pizza & Wine"),
+        ("Hey Kee review: Details at a glance", "Hey Kee"),
+        ("Mo Bar presents its fourth volume", "Mo Bar"),
+        ("SweeT.Rex – 1", "SweeT.Rex"),  # saved when "1-for-1 ..." was cut at its own hyphen
+        # a tail written like a name is part of the name
+        ("W Singapore – Sentosa Cove", None),
+        ("Qi – House Of Sichuan", None),
+        ("Nox – Dine in the Dark", None),
+        ("The DEN - Kway Teow Kia & Bar", None),
+        ("The Chow Kit – an Ormond Hotel", None),
+        ("Aliff Tee – Ann Chin Popiah", None),
+        ("Glow Festival (5 – 13 Jul)", None),
+        ("Ya-Ge", None),
+        ("2am: dessert bar", None),
+        ("5 ON 25 – Dim sum with a view", "5 ON 25"),
+        # still recognised as a link label, so it is retired and not listed as "Chope"
+        ("Chope: Save 20% at Genius Central", None),
+    ],
+)
+def test_a_tagline_is_not_part_of_the_name(heading: str, name: str | None) -> None:
+    assert strip_news_wording(heading) == (name or heading)
+
+
+def test_a_hyphen_inside_a_word_does_not_cut_the_heading() -> None:
+    assert clean_venue_heading("3. Hole-in-the-Wall Cafe") == "Hole-in-the-Wall Cafe"
+    heading = clean_venue_heading("3. Lee Do Restaurant – 1-for-1 lunch sets")
+    assert heading == "Lee Do Restaurant – 1-for-1 lunch sets"  # kept whole as an alias
+    assert strip_news_wording(heading) == "Lee Do Restaurant"

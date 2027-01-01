@@ -7,7 +7,9 @@ from typing import Any
 
 from sgfoodhunt.config import AppConfig, Category
 from sgfoodhunt.dedup.venue import Venue
+from sgfoodhunt.normalise import split_brand_outlet
 from sgfoodhunt.reporting.memory import (
+    append_history,
     history_entry,
     history_lines,
     log_activity,
@@ -16,13 +18,45 @@ from sgfoodhunt.reporting.memory import (
 )
 from sgfoodhunt.scoring import PersonalNote, ScoredVenue
 from sgfoodhunt.storage.frontmatter import Note
-from sgfoodhunt.storage.vault import CATEGORIES, VENUES, Vault
+from sgfoodhunt.storage.vault import ARCHIVE, CATEGORIES, VENUES, Vault
 
 log = logging.getLogger(__name__)
 
 
 def venue_note_name(venue: Venue) -> str:
     return venue.name if not venue.outlet else f"{venue.brand} ({venue.outlet})"
+
+
+def _note_name(name: str) -> str:
+    brand, outlet = split_brand_outlet(name)
+    return f"{brand} ({outlet})" if outlet else name
+
+
+def move_renamed_notes(vault: Vault, venues: dict[str, Venue]) -> int:
+    """A cleaned or merged venue gets a new note name: take its old note along, so its history and
+    your own fields stay with it. When the new note is already there, the old one's history is
+    added to it and the old note goes to ``Archive/``. Returns the number of notes moved."""
+    moved = 0
+    for v in venues.values():
+        name = venue_note_name(v)
+        for old_name in dict.fromkeys(n for a in v.aliases for n in (a, _note_name(a))):
+            old, new = vault.note_path(VENUES, old_name), vault.note_path(VENUES, name)
+            if old == new or not old.exists():
+                continue
+            try:
+                note = vault.read(VENUES, old_name)
+                owner = note.frontmatter.get("venue_id") if note else None
+                if owner != v.id and owner in venues:
+                    continue  # another venue's note
+                if new.exists():
+                    append_history(vault, name, history_lines(note))
+                    new = vault.note_path(ARCHIVE, old_name)
+                    new.parent.mkdir(parents=True, exist_ok=True)
+                old.replace(new)
+                moved += 1
+            except Exception as exc:  # the vault is best-effort
+                log.warning("venue note %s not moved: %s", old_name, exc)
+    return moved
 
 
 def read_personal_notes(vault: Vault, venues: list[Venue]) -> dict[str, PersonalNote]:

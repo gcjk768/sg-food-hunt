@@ -15,6 +15,7 @@ from sgfoodhunt.ai.client import AiClient
 from sgfoodhunt.config import AppConfig
 from sgfoodhunt.http.cache import read_json, write_json
 from sgfoodhunt.promos import tracked_names
+from sgfoodhunt.scrapers.html import strip_news_wording
 from sgfoodhunt.storage.runs import RunStore
 
 log = logging.getLogger(__name__)
@@ -56,8 +57,9 @@ def _state(path: Any) -> dict[str, Any]:
     except Exception:
         data = {}
     return {
-        "checked": data.get("checked") or {},
-        "closed": data.get("closed") or {},
+        # names saved before the cleaner learned a rule
+        "checked": {strip_news_wording(n): d for n, d in (data.get("checked") or {}).items()},
+        "closed": {strip_news_wording(n): c for n, c in (data.get("closed") or {}).items()},
         # dropped here until 2027-01-01, so the weekly gate never held and the check ran every day
         "last_pass": data.get("last_pass"),
     }

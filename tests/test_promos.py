@@ -158,3 +158,11 @@ def test_recheck_is_weekly_and_counts_only_answers(
     assert out == "checked 2 of 2, 1 closed (1 in all)"
     assert run_recheck(app_config, run_store, ai) == "not due yet"  # type: ignore[arg-type]
     assert len(ai.calls) == 1 and list(read_json(path)["closed"]) == ["Gone Cafe"]
+
+
+def test_recheck_dates_follow_a_cleaned_name(tmp_path: Path) -> None:
+    from sgfoodhunt.http.cache import write_json
+    from sgfoodhunt.recheck import _state
+
+    write_json(tmp_path / "c.json", {"checked": {"Kreams – cosy cafe": "2026-12-01"}})
+    assert _state(tmp_path / "c.json")["checked"] == {"Kreams": "2026-12-01"}

@@ -109,6 +109,38 @@ class Venue:
         value = g.get("review_count") if g else None
         return int(value) if value is not None else None
 
+    def absorb(self, other: Venue) -> None:
+        """Take in a later record of the same place. This one's id, name and values win; what it
+        lacks comes from ``other``. A closed marker is not copied: it belongs to dated evidence."""
+        mine = {(e.source_key, e.url): e for e in self.evidence}
+        for ev in other.evidence:
+            have = mine.get((ev.source_key, ev.url))
+            if have is None:
+                self.evidence.append(ev)
+                continue
+            have.category_keys = sorted({*have.category_keys, *ev.category_keys})
+            have.queries = sorted({*have.queries, *ev.queries})
+        keep = ("id", "name", "brand", "outlet", "evidence", "business_status", "closed_on")
+        for key in self.__dataclass_fields__:
+            old, new = getattr(self, key), getattr(other, key)
+            if key in keep or key.endswith("_run") or key == "earliest_evidence":
+                continue
+            if old is None or old in ([], {}):
+                setattr(self, key, new)
+            elif isinstance(old, list):
+                setattr(self, key, old + [x for x in new or [] if x not in old])
+            elif key in ("ratings", "flags"):
+                setattr(self, key, {**(new or {}), **old})
+        if other.name != self.name and other.name not in self.aliases:
+            self.aliases.append(other.name)
+        for key, pick in (
+            ("first_seen_run", min),
+            ("last_seen_run", max),
+            ("earliest_evidence", min),
+        ):
+            values = [x for x in (getattr(self, key), getattr(other, key)) if x]
+            setattr(self, key, pick(values, default=None))
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 

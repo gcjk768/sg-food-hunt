@@ -26,7 +26,8 @@ HOURS_STOP_RE = re.compile(
 )
 PRICE_RE = re.compile(r"(\${1,4})(?![\d\w])")
 LEADING_NUMBER_RE = re.compile(r"^\s*(?:#?\d{1,3}[.):\-–—]?\s*)")
-TRAILING_SEP_RE = re.compile(r"\s*[|–—-]\s*(?:best|top|the|a|an|for|our|where)\b.*$", re.IGNORECASE)
+# a space before the sign: without it "1-for-1" was cut to "1" and "Hole-in-the-wall" to "Hole-in"
+TRAILING_SEP_RE = re.compile(r"\s+[|–—-]\s*(?:best|top|the|a|an|for|our|where)\b.*$", re.IGNORECASE)
 # "New menu: Maggie's", "New restaurant: Yanhuo" -> the venue name only
 NEWS_PREFIX_RE = re.compile(
     r"^(?:new|just opened|now open|opening)(?:\s+[a-z]+){0,2}\s*:\s*",
@@ -36,9 +37,39 @@ NEWS_PREFIX_RE = re.compile(
 NEWS_SUFFIX_RE = re.compile(
     r"\s+(?:is\s+)?(?:opening|opens|opened|now open|reopens|launches)"
     r"(?:(?:\s+[a-z]+){0,2}?\s+(?:at|in|on|this|its|a|an|the|with|soon|today)(?:\s.*)?)?$"
+    r"|\s+presents\s.*$"  # "Mo Bar presents its fourth volume"
     r"|\s+is\s+(?:a|an|the)\s+new\b.*$",  # "King of Dessert is a new dessert cafe at Sim Lim"
     re.IGNORECASE,
 )
+# "Cafe Kreams - Korean cafe with a canopy of leaves", "Gibson: For craft cocktail connoisseurs"
+TAGLINE_SEP_RE = re.compile(r"\s+[–—-]\s+|:\s+")
+WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
+#: small words that a real name also writes in lower case ("Nox - Dine in the Dark")
+NAME_SMALL_WORDS = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "at",
+        "by",
+        "de",
+        "du",
+        "for",
+        "from",
+        "in",
+        "la",
+        "le",
+        "of",
+        "on",
+        "or",
+        "the",
+        "to",
+        "with",
+        "x",
+    ]
+)
+# a price, quoted words, or what the old TRAILING_SEP_RE left of "1-for-1", "Value-for-money", ...
+TAGLINE_RE = re.compile(r'[$“”"]|^(?:\d+|value|hole-in)$', re.IGNORECASE)
 # "[Closed] X", "X (Permanently Closed)": the blogs put the marker in front as often as behind
 CLOSED_MARKER_RE = re.compile(
     r"^\s*[\[(]\s*((?:temporarily |permanently )?closed)\s*[\])]\s*"
@@ -162,11 +193,37 @@ def page_title(soup: BeautifulSoup) -> str | None:
     return None
 
 
+def strip_tagline(name: str) -> str:
+    """ "X – cosy cafe in Bugis" -> "X". Blogs write the blurb like a sentence and a name like a
+    title, so a tail is a blurb when it has a lower-case word other than "of", "the", ... A branch
+    ("W Singapore – Sentosa Cove") or a longer name ("Qi – House Of Sichuan") stays. Checked on
+    every stored and collected name, 2027-01-01."""
+    if LINK_TEXT_RE.match(name):  # not a place at all (models.not_a_venue): keep it recognisable
+        return name
+    seps = [
+        m
+        for m in TAGLINE_SEP_RE.finditer(name)
+        if name.count("(", 0, m.start()) <= name.count(")", 0, m.start())  # not "(1 - 31 Jul)"
+        # "2am: dessert bar" is a whole name, "2am" is not
+        and (m[0][0] != ":" or sum(c.isalpha() for c in name[: m.start()]) > 2)
+    ]
+    for i, sep in enumerate(seps):
+        tail = name[sep.end() : seps[i + 1].start() if i + 1 < len(seps) else None].strip()
+        if TAGLINE_RE.search(tail) or any(
+            w[0].islower() and w not in NAME_SMALL_WORDS for w in WORD_RE.findall(tail)
+        ):
+            return re.sub(r"\s+review$", "", name[: sep.start()].strip()) or name
+    return name
+
+
+def _strip_news(name: str) -> str:
+    return NEWS_SUFFIX_RE.sub("", NEWS_PREFIX_RE.sub("", name.strip())).strip() or name
+
+
 def strip_news_wording(name: str) -> str:
-    """ "New restaurant: X" / "X is opening at ..." -> "X". Safe on stored venue names (unlike
+    """ "New restaurant: X" / "X is opening at ..." / "X – cosy cafe" -> "X". Safe on stored venue names (unlike
     clean_venue_heading, which also drops a leading list number and would eat "99 Old Trees")."""
-    cleaned = NEWS_SUFFIX_RE.sub("", NEWS_PREFIX_RE.sub("", name.strip())).strip()
-    return cleaned or name
+    return _strip_news(strip_tagline(NEWS_PREFIX_RE.sub("", name.strip())))
 
 
 def closed_status(heading: str) -> BusinessStatus | None:
@@ -182,7 +239,9 @@ def clean_venue_heading(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip()
     text = LEADING_NUMBER_RE.sub("", text)
     text = CLOSED_MARKER_RE.sub("", text)
-    text = strip_news_wording(text)
+    # a tagline stays on here: the registry names the place without it and keeps the whole heading
+    # as an alias, whose words still tell the cuisine ("Cake Spade - Pastel pink cake shop")
+    text = _strip_news(text)
     text = TRAILING_SEP_RE.sub("", text)
     text = re.sub(r"\s*[\[(]\s*new\s*[\])]\s*$", "", text, flags=re.I)
     return text.strip(" -–—:|")

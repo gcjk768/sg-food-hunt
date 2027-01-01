@@ -686,3 +686,42 @@ def test_registry_keeps_only_web_addresses_as_website(tmp_path: Path) -> None:
         (None, None),
         (None, "+65 6593 8855"),
     ]
+
+
+def test_a_cleaned_name_merges_into_the_place_already_saved(tmp_path: Path) -> None:
+    from sgfoodhunt.http.cache import write_json
+
+    def ev(url: str) -> dict[str, Any]:
+        return {"source_key": "eatbook", "url": url, "category_keys": ["cafes_date"]}
+
+    saved: list[dict[str, Any]] = [
+        {"id": "v1", "name": "Cafe Kreams – Korean cafe with a canopy of leaves"},
+        {"id": "v2", "name": "Micasa Kitchen & Bar", "postal_code": "238801"},
+        {"id": "v3", "name": "Cafe Kreams", "postal_code": "069538", "phone": "+65 6000 0001"},
+        {"id": "v4", "name": "Micasa Kitchen & Bar – 4-course meal", "postal_code": "189720"},
+        {"id": "v5", "name": "Qi – House Of Sichuan"},
+    ]
+    for i, r in enumerate(saved, 1):
+        r |= {"evidence": [ev(f"https://e.test/{i}")], "first_seen_run": f"r{i}"}
+        r["last_seen_run"] = f"r{i}"
+    write_json(tmp_path / "venues.json", {"next_id": 6, "venues": saved})
+    reg = VenueRegistry(tmp_path / "venues.json")
+    assert {v.id: v.name for v in reg.venues.values()} == {
+        "v1": "Cafe Kreams",
+        "v2": "Micasa Kitchen & Bar",
+        "v4": "Micasa Kitchen & Bar",  # another outlet: the postal codes differ
+        "v5": "Qi – House Of Sichuan",
+    }
+    kept = reg.venues["v1"]
+    assert (kept.first_seen_run, kept.last_seen_run) == ("r1", "r3")
+    assert (kept.postal_code, kept.phone) == ("069538", "+65 6000 0001")
+    assert [e.url for e in kept.evidence] == ["https://e.test/1", "https://e.test/3"]
+    assert "Cafe Kreams – Korean cafe with a canopy of leaves" in kept.aliases
+    # a later sighting under either name finds the kept record
+    rows = [row("eatbook", "Cafe Kreams – Pretty cafe"), row("sethlui", "Cafe Kreams")]
+    stats = reg.ingest(rows, RUN, {"eatbook"})
+    assert stats.created == 0 and len(reg.venues) == 4
+    # a new place is named without the tagline; the heading stays as an alias
+    reg.ingest([row("eatbook", "Cake Spade – Pastel pink cake shop")], RUN, {"eatbook"})
+    new = reg.venues["v00006"]
+    assert (new.name, new.aliases) == ("Cake Spade", ["Cake Spade – Pastel pink cake shop"])

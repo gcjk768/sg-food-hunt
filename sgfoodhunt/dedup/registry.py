@@ -232,10 +232,14 @@ class VenueRegistry:
     # -- persistence ---------------------------------------------------------------------------
     def _load(self) -> None:
         data = read_json(self.path)
+        renamed: list[Venue] = []
         for raw in data.get("venues", []):
             venue = Venue.from_dict(raw)
             clean = strip_news_wording(venue.name)  # names saved before the cleaner learned a rule
             if clean and clean != venue.name:
+                renamed.append(venue)
+                if venue.name not in venue.aliases:
+                    venue.aliases.append(venue.name)
                 venue.name = clean
                 brand, outlet = split_brand_outlet(clean)
                 venue.brand, venue.outlet = (brand if outlet else None), outlet
@@ -263,8 +267,33 @@ class VenueRegistry:
                     (a for e in venue.evidence if (a := michelin_from_text(e.snippet or ""))), None
                 )
             self.venues[venue.id] = venue
-            self._index(venue)
         self._next = int(data.get("next_id", len(self.venues) + 1))
+        self._merge_renamed(renamed)
+
+    def _merge_renamed(self, renamed: list[Venue]) -> None:
+        """Index the saved venues. One whose name was just cleaned can turn out to be a place that
+        is already here: the usual matching (:meth:`find`) decides, and the older record stays."""
+        for venue in renamed:
+            del self.venues[venue.id]
+        for venue in self.venues.values():
+            self._index(venue)
+        for venue in renamed:
+            row = {"source_key": "", "name": venue.name, "postal_code": venue.postal_code}
+            vid, method, _ = self.find({**row, "phone": venue.phone})
+            if vid is None:
+                self.venues[venue.id] = venue
+                self._index(venue)
+                continue
+            keep, gone = sorted((venue, self.venues.pop(vid)), key=lambda v: v.id)
+            keep.absorb(gone)
+            self.venues[keep.id] = keep
+            log.info("merged %s %r into %s %r (%s)", gone.id, gone.name, keep.id, keep.name, method)
+            for index in (self._by_place, self._by_phone, self._by_booking, self._by_key):
+                index.clear()
+            self._by_key_postal.clear()
+            for v in self.venues.values():
+                self._index(v)
+        self.venues = dict(sorted(self.venues.items()))
 
     def save(self) -> None:
         write_json(

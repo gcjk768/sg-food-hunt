@@ -4,6 +4,7 @@ import base64
 import json
 import time
 from pathlib import Path
+from typing import Any
 
 from sgfoodhunt.config import AppConfig, Secrets
 from sgfoodhunt.enrich.geocode import onemap_state, onemap_token
@@ -373,3 +374,17 @@ def test_saved_promos_are_not_shown_once_stale(app_config: AppConfig, run_store:
     )
     data = read_json(build_site(app_config, run_store))
     assert data["venues"]["v2"]["promo"] is None and data["promos"]["count"] == 0
+
+
+def test_the_heading_a_place_was_found_under_still_tells_its_cuisine() -> None:
+    from sgfoodhunt.site import _cuisines
+
+    row: dict[str, Any] = {
+        "name": "Cake Spade",
+        "cuisine": [],
+        "summary": None,
+        "dishes": [],
+        "tags": [],
+    }
+    assert _cuisines(row) == []
+    assert _cuisines(row, ["Cake Spade – Pastel pink cake shop"]) == ["Desserts"]

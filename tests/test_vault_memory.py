@@ -27,6 +27,7 @@ from sgfoodhunt.reporting.memory import (
 from sgfoodhunt.reporting.venue_notes import write_venue_notes
 from sgfoodhunt.reviews.analysis import analyse_venue
 from sgfoodhunt.scoring import ScoredVenue
+from sgfoodhunt.storage.frontmatter import Note
 from sgfoodhunt.storage.vault import VENUES, Vault
 from tests.test_ai import FakeClaude, _client
 
@@ -163,3 +164,28 @@ def test_card_already_sent_per_vault_is_not_resent(
     cli_module._notify(app_config, change)  # same ranks for v: skipped; w moved: re-sent
     assert sent[-1] == ["card w moved"]
     assert any("card skipped" in ln for ln in recent_activity(vault, days=2))
+
+
+def test_a_renamed_venue_takes_its_note_along(vault: Vault) -> None:
+    from sgfoodhunt.reporting.venue_notes import move_renamed_notes
+
+    def old_note(name: str, vid: str, line: str) -> None:
+        body = f"# {name}\n\n## History\n\n- {line}\n\n## My notes\n\nmine\n"
+        vault.write(VENUES, name, Note(frontmatter={"venue_id": vid}, body=body))
+
+    old_note("Kreams – cosy cafe", "v1", "one")
+    old_note("Kreams", "v3", "three")  # v3 was merged into v1
+    old_note("Oaks – cafe with toasties", "v2", "two")
+    old_note("Bloom", "v9", "nine")  # another venue's note, although v2 has that alias
+    venues = {
+        "v1": Venue(id="v1", name="Kreams", aliases=["Kreams – cosy cafe"]),
+        "v2": Venue(id="v2", name="Oaks", aliases=["Oaks – cafe with toasties", "Bloom"]),
+        "v9": Venue(id="v9", name="Bloom"),
+    }
+    assert move_renamed_notes(vault, venues) == 2
+    assert move_renamed_notes(vault, venues) == 0
+    oaks, kreams = vault.read(VENUES, "Oaks"), vault.read(VENUES, "Kreams")
+    assert oaks and history_lines(oaks) == ["- two"] and "mine" in oaks.body
+    assert kreams and history_lines(kreams) == ["- three", "- one"]
+    assert vault.read("Archive", "Kreams – cosy cafe") is not None
+    assert vault.read(VENUES, "Bloom") is not None
