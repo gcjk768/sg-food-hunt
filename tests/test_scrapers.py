@@ -441,7 +441,9 @@ def test_overseas_guides_are_not_opened_for_singapore_lists() -> None:
     q = "best rooftop bars Singapore date"
     assert relevant_article("https://thesmartlocal.com/read/rooftop-bars-singapore/", q)
     assert not relevant_article("https://thesmartlocal.com/read/rooftop-bars-melbourne/", q)
-    assert not relevant_article("https://thesmartlocal.com/read/cafes-in-jeju/", "best cafes for a date Singapore")
+    assert not relevant_article(
+        "https://thesmartlocal.com/read/cafes-in-jeju/", "best cafes for a date Singapore"
+    )
     # a place name that is also a food word must not drop a Singapore shop
     assert relevant_article(
         "https://sethlui.com/icenoie-hokkaido-1-for-1-soft-serve-gelato-singapore-march-2020/",
@@ -521,10 +523,14 @@ async def test_blog_adds_todays_posts_from_its_own_feed(
     new = await scraper.search(SearchQuery("new_cafes", "general", "newly opened cafes Singapore"))
     assert [c.name for c in new.candidates] == ["Slurp House"]
     # a query about something else takes nothing from the feed
-    other = await scraper.search(SearchQuery("new_zichar", "general", "newly opened zi char Singapore"))
+    other = await scraper.search(
+        SearchQuery("new_zichar", "general", "newly opened zi char Singapore")
+    )
     assert other.candidates == []
     # a list whose only word is "cafe" takes no round-up from the feed: there the search decides
-    loose = await scraper.search(SearchQuery("cafes_date", "dating", "best cafes for a date Singapore"))
+    loose = await scraper.search(
+        SearchQuery("cafes_date", "dating", "best cafes for a date Singapore")
+    )
     assert loose.candidates == []
     assert fake_session.calls.count(f"{base}/feed/") == 1
 
@@ -539,9 +545,7 @@ async def test_a_feed_that_will_not_load_does_not_stop_the_source(
         base_url=base,
         options={"feed_url": f"{base}/private/feed/"},  # robots.txt disallows /private/
     )
-    fake_session.add(
-        f"{base}/?s=romantic+cafes+Singapore", fixture_text("blog_search.html")
-    )
+    fake_session.add(f"{base}/?s=romantic+cafes+Singapore", fixture_text("blog_search.html"))
     fake_session.add(f"{base}/best-romantic-cafes-singapore/", fixture_text("blog_article.html"))
     fake_session.add(
         f"{base}/hawker-guide-to-tiong-bahru/",
@@ -602,9 +606,15 @@ def test_first_look_needs_an_opening_and_the_querys_kind_of_place() -> None:
     assert first_look("New Dessert Cafe At Sim Lim Square With Loaded Orh Nee", url, cafes)
     assert first_look("Yeah Gelato Opens Cafe At Jurong Point With 3 New Flavours", url, cafes)
     assert first_look("New in town: Slurp Mee – SG's first DIY instant noodles cafe", url, cafes)
-    assert first_look("Taki Izakaya Bar Is A New Japanese Hangout In Town", url, "new izakaya Singapore")
-    assert not first_look("This Cafe In Bugis Has A New Matcha Menu", url, cafes)  # a menu, not a place
+    assert first_look(
+        "Taki Izakaya Bar Is A New Japanese Hangout In Town", url, "new izakaya Singapore"
+    )
+    assert not first_look(
+        "This Cafe In Bugis Has A New Matcha Menu", url, cafes
+    )  # a menu, not a place
     assert not first_look("This New $30++ High Tea In Orchard Comes With Caviar", url, cafes)
-    assert not first_look("New Dessert Cafe At Sim Lim Square", url, "best cafes Singapore")  # not a "new" list
+    assert not first_look(
+        "New Dessert Cafe At Sim Lim Square", url, "best cafes Singapore"
+    )  # not a "new" list
     assert not first_look("New Cafe In Johor Bahru", "https://eatbook.sg/new-cafe-jb/", cafes)
     assert not first_look(None, url, cafes)

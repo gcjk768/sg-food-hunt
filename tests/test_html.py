@@ -56,15 +56,17 @@ def test_clean_venue_heading() -> None:
     assert clean_venue_heading("3. (CLOSED) Error 404") == "Error 404"
     assert clean_venue_heading("(Temporarily Closed) Brown Butter") == "Brown Butter"
     # Eatbook closes a one-place post with "<name> is a new <kind> at <where>"
-    assert clean_venue_heading("King of Dessert is a new Chinese dessert cafe at Sim Lim Square") == (
-        "King of Dessert"
-    )
+    assert clean_venue_heading(
+        "King of Dessert is a new Chinese dessert cafe at Sim Lim Square"
+    ) == ("King of Dessert")
 
 
 def test_a_closed_marker_becomes_the_business_status() -> None:
     assert closed_status("[Closed] Atelier GDMC X SEAL") == "CLOSED_PERMANENTLY"
     assert closed_status("12) Kok Sen (Permanently Closed)") == "CLOSED_PERMANENTLY"
-    assert closed_status("[TEMPORARILY CLOSED] Zu Chuan Hot Pot @ The Curve") == "CLOSED_TEMPORARILY"
+    assert (
+        closed_status("[TEMPORARILY CLOSED] Zu Chuan Hot Pot @ The Curve") == "CLOSED_TEMPORARILY"
+    )
     assert closed_status("Closed Door Bar") is None and closed_status("Kok Sen") is None
     soup = soup_of(
         "<div><h2>1. [Closed] Atelier GDMC X SEAL</h2>"

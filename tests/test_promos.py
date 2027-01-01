@@ -140,7 +140,9 @@ def test_recheck_is_weekly_and_counts_only_answers(
     app_config: AppConfig, run_store: RunStore
 ) -> None:
     venues = [_venue("v1", "Alpha"), _venue("v2", "Gone Cafe")]
-    _write_run(run_store, "20260908T000000Z", venues, _scores([("v1", "Alpha"), ("v2", "Gone Cafe")]))
+    _write_run(
+        run_store, "20260908T000000Z", venues, _scores([("v1", "Alpha"), ("v2", "Gone Cafe")])
+    )
     path = app_config.resolve(app_config.settings.paths.data_dir) / CLOSED_FILE
     out = run_recheck(app_config, run_store, SilentAi([]))  # type: ignore[arg-type]
     assert out.startswith("checked 0 of 2")  # no answer is not a check

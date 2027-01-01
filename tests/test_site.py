@@ -316,11 +316,15 @@ def test_dates_and_occasion_lists_have_a_place_on_the_site(app_config: AppConfig
     """Every date and occasion list in categories.yaml sits in a website group, the new ones first."""
     groups = {key: cats for key, _label, _icon, cats in GROUPS}
     assert groups["date"][0] == "dates"
-    assert {"occasion_valentines", "occasion_anniversary", "occasion_birthday"} <= set(groups["occasion"])
+    assert {"occasion_valentines", "occasion_anniversary", "occasion_birthday"} <= set(
+        groups["occasion"]
+    )
     for key in ("dates", "occasion_valentines", "occasion_anniversary", "occasion_birthday"):
         cat = app_config.categories.get(key)
         assert cat.digest_only and cat.party_size == 2  # website only, a table for two
-    assert {"restaurants_date", "rooftop_waterfront_date"} <= set(app_config.categories.get("dates").pool_from)
+    assert {"restaurants_date", "rooftop_waterfront_date"} <= set(
+        app_config.categories.get("dates").pool_from
+    )
 
 
 def test_new_badge_needs_a_dated_article_from_the_last_60_days(
@@ -358,10 +362,14 @@ def test_saved_promos_are_not_shown_once_stale(app_config: AppConfig, run_store:
     data_dir = app_config.resolve(app_config.settings.paths.data_dir)
     deal = {"deal": "1-for-1", "url": "https://x.test/d", "festive": False}
     promos = {"Alpha": {**deal, "ends": "2026-09-07"}, "Beta": {**deal, "ends": None}}
-    write_json(data_dir / "promos.json", {"found_at": "2026-09-01T00:00:00+00:00", "promos": promos})
+    write_json(
+        data_dir / "promos.json", {"found_at": "2026-09-01T00:00:00+00:00", "promos": promos}
+    )
     data = read_json(build_site(app_config, run_store))
     assert data["venues"]["v1"]["promo"] is None  # ended the day before the run
     assert data["venues"]["v2"]["promo"]["deal"] == "1-for-1" and data["promos"]["count"] == 1
-    write_json(data_dir / "promos.json", {"found_at": "2026-08-10T00:00:00+00:00", "promos": promos})
+    write_json(
+        data_dir / "promos.json", {"found_at": "2026-08-10T00:00:00+00:00", "promos": promos}
+    )
     data = read_json(build_site(app_config, run_store))
     assert data["venues"]["v2"]["promo"] is None and data["promos"]["count"] == 0

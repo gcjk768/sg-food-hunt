@@ -77,7 +77,7 @@ def match_key(name: str) -> str:
     return name_key(strip_news_wording(name) or name)
 
 
-# where a venue's own name ends: "X @ Mall", "X at Hotel", "X – tagline", "X (Hotel)", "X, Hotel"
+# where a venue's own name ends: "X @ Mall", "X at Hotel", "X - tagline", "X (Hotel)", "X, Hotel"
 _NAME_LEAD_RE = re.compile(r"\s+(?:@|at|-|–|—|\||/)\s+|\s*[(（,]")
 
 
