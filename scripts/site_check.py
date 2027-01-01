@@ -87,7 +87,12 @@ EXPECT = """(cat) => { const D = window.SGFH, c = D.categories[cat];
   return { n: vs.length, coords: vs.filter((v) => v.lat != null && v.lng != null).length, worth: vs.filter((v) => v.worth).length, label: c.label }; }"""
 
 
-CTYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2"}
+CTYPES = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".woff2": "font/woff2",
+}
 _remote: dict[str, tuple[int, bytes, str]] = {}  # the server's answers, fetched once per check
 
 
@@ -103,7 +108,9 @@ def serve_local(route) -> None:
     rel = urlsplit(url[len(URL) :]).path.lstrip("/") or "index.html"  # the path inside the site
     f = LOCAL / rel
     if f.is_file():
-        route.fulfill(body=f.read_bytes(), content_type=CTYPES.get(f.suffix, "application/octet-stream"))
+        route.fulfill(
+            body=f.read_bytes(), content_type=CTYPES.get(f.suffix, "application/octet-stream")
+        )
         return
     if not rel.startswith("live/"):
         route.fulfill(status=404, body=b"", content_type="text/plain")
@@ -119,7 +126,10 @@ def serve_local(route) -> None:
 
 
 def setup(browser, phone: bool = False, near: dict | None = None, geo: bool = False):
-    gps = {"geolocation": {"latitude": 1.3006, "longitude": 103.8559}, "permissions": ["geolocation"]}
+    gps = {
+        "geolocation": {"latitude": 1.3006, "longitude": 103.8559},
+        "permissions": ["geolocation"],
+    }
     ctx = browser.new_context(
         viewport={"width": 390, "height": 844} if phone else {"width": 1440, "height": 900},
         is_mobile=phone,
@@ -239,8 +249,10 @@ def desktop(browser) -> None:
     pg.fill("#q", "chicken rice")
     pg.wait_for_timeout(400)
     frame(pg)
-    n_q, w_q = pg.evaluate("""() => { const D = window.SGFH; const m = Object.values(D.venues).filter((v) => { const hay = [v.name, v.name_zh, ...(v.cuisine || []), ...(v.cuisines || []), v.mrt, v.district, v.region, v.address, ...(v.tags || [])].join(' ').toLowerCase();
+    n_q, w_q = (
+        pg.evaluate("""() => { const D = window.SGFH; const m = Object.values(D.venues).filter((v) => { const hay = [v.name, v.name_zh, ...(v.cuisine || []), ...(v.cuisines || []), v.mrt, v.district, v.region, v.address, ...(v.tags || [])].join(' ').toLowerCase();
       return ['chicken', 'rice'].every((w) => hay.includes(w)); }); return [m.length, m.filter((v) => v.worth).length]; }""")
+    )
     n_all = len(pg.evaluate("Object.keys(window.SGFH.venues)"))
     check(
         "search: results match",
@@ -431,7 +443,9 @@ def near_me(browser) -> None:
     check("near me: closest first", km == sorted(km), km[:5])
     check(
         "near me: no rank numbers (the list is in distance order)",
-        pg.evaluate("[...document.querySelectorAll('#rows .row')].every((b) => b.dataset.rank === '')"),
+        pg.evaluate(
+            "[...document.querySelectorAll('#rows .row')].every((b) => b.dataset.rank === '')"
+        ),
     )
     check("near me: label shown", "Bugis" in pg.locator("#near-label").inner_text())
     # A typed place is found in the page's own data. OneMap's search answered this until it began to
@@ -465,14 +479,17 @@ def promos_first(browser) -> None:
     frame(pg)
     check(
         "promos first: a search opens the list",
-        pg.locator("#list-view").is_visible() and rows(pg) > 0 and pg.evaluate("location.hash") == "#all/all",
+        pg.locator("#list-view").is_visible()
+        and rows(pg) > 0
+        and pg.evaluate("location.hash") == "#all/all",
         (rows(pg), pg.evaluate("location.hash")),
     )
     pg.fill("#q", "")
     pg.wait_for_timeout(400)
     go(pg, "#promos")
     pg.click("#near-btn")
-    pg.wait_for_timeout(1000)  # GPS answers on https and localhost; elsewhere the page asks where you are
+    # GPS answers on https and localhost; elsewhere the page asks where you are
+    pg.wait_for_timeout(1000)
     frame(pg)
     check(
         "promos: Near me opens the list",
@@ -554,7 +571,12 @@ def steady(browser) -> None:
         cdp = ctx.new_cdp_session(pg)
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
         cdp.send("Network.enable")
-        slow = {"offline": False, "latency": 100, "downloadThroughput": 10e6 / 8, "uploadThroughput": 5e6 / 8}
+        slow = {
+            "offline": False,
+            "latency": 100,
+            "downloadThroughput": 10e6 / 8,
+            "uploadThroughput": 5e6 / 8,
+        }
         cdp.send("Network.emulateNetworkConditions", slow)
         load(pg)
         pg.wait_for_timeout(2500)  # the count-ups and a late font
