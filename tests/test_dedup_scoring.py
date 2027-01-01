@@ -645,13 +645,15 @@ def test_a_shared_phone_finds_the_right_one_of_its_venues(tmp_path: Path) -> Non
 
 
 def test_a_closed_marker_counts_for_its_outlet_until_a_newer_post(tmp_path: Path) -> None:
-    def post(source: str, day: str, postal: str | None, status: str | None = None) -> dict:
+    def post(
+        source: str, day: str, postal: str | None, status: str | None = None
+    ) -> dict[str, Any]:
         return row(
             source, "Atelier", postal_code=postal, business_status=status,
             extra={"published_at": day},
         )  # fmt: skip
 
-    def status_after(*posts: dict) -> str | None:
+    def status_after(*posts: dict[str, Any]) -> str | None:
         reg = VenueRegistry(tmp_path / f"{len(list(tmp_path.iterdir()))}.json")
         for p in posts:
             reg.ingest([p], RUN, {"sethlui", "eatbook"})
