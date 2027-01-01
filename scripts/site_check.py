@@ -11,6 +11,9 @@ fetched from the server, by this script (see serve_local); a page file that DIR 
 the check stops at once when DIR is not a copy of site/. --perf adds timings at 4x CPU throttle
 (phone-like). Exit code 1 when any check fails. Needs `pip install playwright` and
 `playwright install chromium`.
+
+The last checks are about safety, not looks (see hostile): the page is given a place whose every field
+is markup, and must print it as text. A new spot that prints a field of a place belongs in that walk.
 """
 
 from __future__ import annotations
@@ -152,11 +155,21 @@ def setup(browser, phone: bool = False, near: dict | None = None, geo: bool = Fa
     return ctx, pg
 
 
+def until(pg: Page, cond: str, ms: int = 60000) -> None:
+    """Wait until the JavaScript expression cond is true. Not Page.wait_for_function: that one looks
+    again with eval(), which the page's own policy refuses (no 'unsafe-eval'), so it raised EvalError
+    whenever the first look came back false, which is every load slower than the first look."""
+    ok = pg.evaluate(
+        f"""async () => {{ for (let t = 0; t < {ms}; t += 50) {{ if ({cond}) return true;
+          await new Promise((r) => setTimeout(r, 50)); }} return false; }}"""
+    )
+    if not ok:
+        raise TimeoutError(f"not true after {ms} ms: {cond}")
+
+
 def load(pg: Page, hash_: str = "#all") -> None:
     pg.goto(URL + "/" + hash_, wait_until="load")
-    pg.wait_for_function(
-        "window.SGFH && document.querySelectorAll('#rows .row').length > 0", timeout=60000
-    )
+    until(pg, "window.SGFH && document.querySelectorAll('#rows .row').length > 0")
     frame(pg)
 
 
@@ -472,7 +485,7 @@ def promos_first(browser) -> None:
     # Both used to draw the hidden list instead (an error, and the list's pins on the promos map).
     ctx, pg = setup(browser, geo=True)
     pg.goto(URL + "/#promos", wait_until="load")
-    pg.wait_for_function("window.SGFH", timeout=60000)
+    until(pg, "window.SGFH")
     frame(pg)
     pg.fill("#q", "chicken rice")
     pg.wait_for_timeout(400)
@@ -585,6 +598,100 @@ def steady(browser) -> None:
     check("load: the page does not move while it loads", max(shift.values()) < 0.02, shift)
 
 
+# Every field of a place comes from a scraped page or a model's answer, so the page must print it as
+# text. Here one place gets markup in all its text and a "javascript:" address in all its links, before
+# the page reads data.json. Until 2027-01-01 the pin's hover label put the name in as HTML.
+POISON = """(() => { const bait = '<img src=x onerror="window.__pwn=1"><i class="pwn"></i>';
+  const bad = 'javascript:window.__pwn=2//https://youtu.be/x', real = window.fetch;
+  const walk = (o) => { for (const k of Object.keys(o)) { const x = o[k];
+    if (typeof x === 'string') { if (k !== 'id') o[k] = /url|website/.test(k) ? bad : x + bait; }
+    else if (x && typeof x === 'object') walk(x); } };
+  window.fetch = async (...a) => { const r = await real(...a);
+    if (!String(a[0]).includes('live/data.json')) return r;
+    const d = await r.json(), v = Object.values(d.venues).find((x) => x.lat != null && x.sources.length);
+    v.name = 'Zzqx ' + v.name; v.booking_url = v.website = 'x'; v.hours = { mon: [['09:00', '10:00']] };
+    v.promo ||= { deal: 'x', ends: 'x', url: 'x' };
+    for (const k of ['name_zh', 'summary', 'mrt', 'district', 'address', 'phone', 'hygiene', 'best_for', 'trend', 'michelin', 'price_text', 'noise']) v[k] ||= 'x';
+    for (const k of ['dishes', 'tags', 'cuisine', 'mrt_lines']) v[k] = [...(v[k] || []), 'x'];
+    walk(v);
+    v.rating = v.reviews = bait; v.sources[0].date = '<style>'; // seven letters get through a slice(0, 7)
+    d.changes.new_venues.unshift(v.id); d.run_id += bait;
+    return new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+})()"""
+# what the bait would leave behind: a script that ran, an element of its own, a link that is not a web address
+PWNED = """() => ({ ran: window.__pwn ?? 0, nodes: document.querySelectorAll('.pwn, img[src="x"], #drawer-body style').length,
+  links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !/^(https?:\\/\\/|tel:|#)/.test(h)).length })"""
+# a handler written into the page, as a missed escape would do it: the page's policy must refuse to run it
+INLINE = """() => new Promise((r) => { const d = document.createElement('div');
+  d.innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="window.__inline=1" onerror="window.__inline=1">';
+  document.body.append(d); setTimeout(() => { d.remove(); r(window.__inline ?? 0); }, 400); })"""
+
+
+def hostile(browser) -> None:
+    mine = len(errors)
+    ctx, pg = setup(browser)
+    pg.add_init_script(POISON)
+    load(pg)
+
+    def as_text(sel: str) -> bool:
+        return pg.locator(sel).count() == 1 and "<img src=x" in pg.locator(sel).inner_text()
+
+    shown, left = {}, []
+    pg.fill("#q", "zzqx")
+    pg.wait_for_timeout(400)
+    frame(pg)
+    shown["row"] = as_text("#rows .row")
+    pg.click("#rows .row")
+    pg.wait_for_timeout(400)
+    body = pg.locator("#drawer-body").inner_text()
+    shown["drawer"] = pg.locator("#drawer[open]").count() == 1 and "<img src=x" in body
+    shown["drawer date"] = "<style>" in body
+    shown["popup"] = as_text(".leaflet-popup-content")
+    left.append(pg.evaluate(PWNED))
+    tip = pg.locator(".leaflet-popup-tip").bounding_box()  # it points at the pin
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(300)
+    if tip:
+        pg.click(".leaflet-popup-close-button")
+        pg.wait_for_timeout(300)
+        x, y = tip["x"] + tip["width"] / 2, tip["y"] + tip["height"] + 9
+        pg.mouse.move(x - 60, y - 60)
+        pg.wait_for_timeout(60)
+        pg.mouse.move(x, y)
+        pg.wait_for_timeout(300)
+    shown["pin label"] = as_text(".leaflet-tooltip")
+    # the label leaves the page with the mouse: look while it is there
+    left.append(pg.evaluate(PWNED))
+    pg.click("#near-btn")  # no GPS here: the page asks where you are
+    pg.wait_for_selector("#near-form:not([hidden])", timeout=15000)
+    pg.fill("#near-q", "zzqx")
+    pg.press("#near-q", "Enter")
+    frame(pg)
+    shown["place search"] = as_text("#near-results button")
+    go(pg, "#promos")
+    shown["promos"] = pg.locator("#deals .deal").filter(has_text="<img src=x").count() == 1
+    shown["footer"] = "<img src=x" in pg.locator("#foot").inner_text()
+    left.append(pg.evaluate(PWNED))
+    check("hostile data: printed as text wherever a place is shown", all(shown.values()), shown)
+    check(
+        "hostile data: leaves no element, no script run and no unsafe link",
+        not any(v for seen in left for v in seen.values()),
+        left,
+    )
+    policy = pg.evaluate(
+        "document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')?.content || ''"
+    )
+    ran = pg.evaluate(INLINE)
+    check(
+        "security policy: a handler written into the page does not run",
+        "script-src" in policy and not ran,
+        f"policy {'set' if policy else 'missing'}, handler {'ran' if ran else 'refused'}",
+    )
+    # the bait's own noise: the browser reports the refused handler in the console
+    del errors[mine:]
+    ctx.close()
+
+
 def perf(browser) -> None:
     ctx, pg = setup(browser)
     cdp = ctx.new_cdp_session(pg)
@@ -629,6 +736,7 @@ with sync_playwright() as p:
     promos_first(b)
     phone(b)
     steady(b)
+    hostile(b)
     check("no console errors", not errors, errors[:5])
     if PERF:
         perf(b)

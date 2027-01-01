@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- What this page may load and run, and nothing else: its own files, Leaflet, the icon font, the two map
+     sources, and the one theme line below, named by its hash (change that line and the hash must change:
+     scripts/site_check.py fails with the new hash in its message). The lists are text read off other
+     people's pages; with this, text that slips past an escape in app.js still cannot run as a script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KS4CfMjvk1GoSBBxe0btbRenwWzhFXxW4cNoxYyGx3g=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/@phosphor-icons/web@2.1.1/; font-src 'self' https://unpkg.com/@phosphor-icons/web@2.1.1/; img-src 'self' data: https://server.arcgisonline.com https://www.onemap.gov.sg; connect-src 'self'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SG Food Hunt</title>
 <meta name="description" content="Where to eat in Singapore this weekend: cafes, zi char, hawker stalls and celebration dinners, ranked daily from the food blogs.">

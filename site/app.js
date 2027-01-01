@@ -3,7 +3,13 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  /* Everything in data.json was read off a web page or written by a model, so none of it is trusted: every
+     value printed into HTML goes through esc() (numbers too: one rule, nothing to judge), and a link is
+     only used when web() passes it. scripts/site_check.py feeds the page a hostile place to prove both. */
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // A web address or nothing. The scrapers also hand over "tel:" numbers and bare paths as a "website"
+  // (125 of 1,557 on 2027-01-01), and a "javascript:" address would run in this page when pressed.
+  const web = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
   const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const DAY_LABEL = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
   const PAGE = 30;
@@ -284,8 +290,8 @@
       v.buffet ? `<span>Buffet</span>` : "",
     ].filter(Boolean).join("");
     const flags = (v.new ? `<span class="tag new">New</span>` : "") + (v.promo ? `<span class="tag">Promo</span>` : "");
-    return `<li data-p><button type="button" class="row" data-v="${esc(v.id)}" data-rank="${r ?? ""}">` +
-      `<span class="rank">${r ?? ""}</span>` +
+    return `<li data-p><button type="button" class="row" data-v="${esc(v.id)}" data-rank="${esc(r)}">` +
+      `<span class="rank">${esc(r)}</span>` +
       `<span class="text"><span class="head"><span class="name">${esc(v.name)}${v.name_zh ? ` <span class="zh">${esc(v.name_zh)}</span>` : ""}</span>${flags}</span>` +
       (facts ? `<span class="meta">${facts}</span>` : "") +
       (v.summary ? `<span class="summary">${esc(v.summary)}</span>` : "") +
@@ -471,7 +477,7 @@
       if (v.lat == null || v.lng == null) continue;
       const m = L.circleMarker([v.lat, v.lng], { ...PIN, radius, renderer: pins, fillColor: v.worth ? PIN_FILL.worth : PIN_FILL.dim }).addTo(layer);
       m.worth = v.worth;
-      if (HOVER) m.bindTooltip(v.name, { direction: "top", offset: [0, -8] });
+      if (HOVER) m.bindTooltip(esc(v.name), { direction: "top", offset: [0, -8] }); // Leaflet puts a string in as HTML
       m.bindPopup(`<b>${esc(v.name)}</b><br>${esc(v.mrt ? v.mrt + " MRT" : v.region || "")}<br><a href="#" data-open="${esc(v.id)}">Details</a>`);
       m.on("popupopen", (e) => { e.popup.getElement().querySelector("[data-open]").onclick = (ev) => { ev.preventDefault(); openVenue(v.id); }; });
       markers[v.id] = m;
@@ -521,7 +527,7 @@
   // A YouTube source the venue already has wins; otherwise a search for the place.
   // ponytail: search link, not an embedded video; embed needs a yt-dlp lookup per venue at site build.
   function ytUrl(v) {
-    const src = v.sources.find((s) => /youtube\.com\/watch|youtu\.be\//.test(s.url));
+    const src = v.sources.find((s) => /^https?:\/\/[^/]*(youtube\.com\/watch|youtu\.be\/)/i.test(s.url));
     return src ? src.url : `https://www.youtube.com/results?search_query=${encodeURIComponent(v.name + " Singapore")}`;
   }
 
@@ -534,10 +540,11 @@
     const la = Number(v.lat).toFixed(6), lo = Number(v.lng).toFixed(6); // public OneMap static map, no token
     const img = v.lat != null ? `https://www.onemap.gov.sg/api/staticmap/getStaticImage?layerchosen=${document.documentElement.dataset.theme === "dark" ? "night" : "default"}&latitude=${la}&longitude=${lo}&zoom=16&height=320&width=512&points=[${la},${lo},%22196,58,38%22,%22%22]` : null;
     const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([v.name, v.address || v.region || "Singapore"].join(" "))}`;
+    const book = web(v.booking_url), site = web(v.website), deal = v.promo && web(v.promo.url);
     const acts = [
-      v.booking_url ? [v.booking_url, "calendar-check", "Book a table"] : null,
+      book ? [book, "calendar-check", "Book a table"] : null,
       [gmaps, "navigation-arrow", "Directions"],
-      v.website && v.website !== v.booking_url ? [v.website, "globe", "Website"] : null,
+      site && site !== book ? [site, "globe", "Website"] : null,
       [ytUrl(v), "youtube-logo", "YouTube"],
     ].filter(Boolean);
     const facts = [
@@ -546,7 +553,7 @@
       v.district ? `<li><i class="ph ph-compass"></i><span>${esc(v.district)}</span></li>` : "",
       cuisineOf(v).length ? `<li><i class="ph ph-fork-knife"></i><span>${esc(cuisineOf(v).join(", "))}</span></li>` : "",
       v.price_level || priceNote(v) ? `<li><i class="ph ph-coins"></i><span>${v.price_level ? "$".repeat(v.price_level) : ""}${v.per_pax ? ` about S$${Math.round(v.per_pax)} a person` : ""}${v.price_est ? " (estimate)" : ""}${priceNote(v) ? ` <small>${esc(priceNote(v))}</small>` : ""}</span></li>` : "",
-      v.rating ? `<li><i class="ph ph-star"></i><span>${v.rating} from ${v.reviews ?? "?"} Google reviews${v.trend ? `, ${esc(v.trend)}` : ""}</span></li>` : "",
+      v.rating ? `<li><i class="ph ph-star"></i><span>${esc(v.rating)} from ${esc(v.reviews ?? "?")} Google reviews${v.trend ? `, ${esc(v.trend)}` : ""}</span></li>` : "",
       v.phone ? `<li><i class="ph ph-phone"></i><span><a href="tel:${esc(v.phone.replace(/\s/g, ""))}">${esc(v.phone)}</a></span></li>` : "",
       v.hygiene ? `<li><i class="ph ph-shield-check"></i><span>SFA hygiene grade ${esc(v.hygiene)}</span></li>` : "",
       v.best_for && v.best_for !== "not ranked yet" ? `<li class="wide"><i class="ph ph-heart"></i><span>Best for ${esc(v.best_for)}</span></li>` : "",
@@ -555,18 +562,18 @@
     return `<div class="body">` +
       `<h2>${esc(v.name)}${v.name_zh ? `<span class="zh">${esc(v.name_zh)}</span>` : ""}</h2>` +
       `<p class="verdict ${v.worth ? "good" : "bad"}"><i class="ph ${v.worth ? "ph-check-circle" : "ph-minus-circle"}"></i><b>${v.worth ? "Worth going" : "Not worth going yet"}</b><span>${esc(reason(v))}</span></p>` +
-      (v.promo ? `<div class="promo-box"><b><i class="ph ph-gift"></i> ${esc(v.promo.deal)}</b>${v.promo.ends ? ` <small>until ${esc(v.promo.ends)}</small>` : ""} <a href="${esc(v.promo.url)}" target="_blank" rel="noopener">source</a></div>` : "") +
+      (v.promo ? `<div class="promo-box"><b><i class="ph ph-gift"></i> ${esc(v.promo.deal)}</b>${v.promo.ends ? ` <small>until ${esc(v.promo.ends)}</small>` : ""}${deal ? ` <a href="${esc(deal)}" target="_blank" rel="noopener">source</a>` : ""}</div>` : "") +
       (v.summary ? `<p class="about">${esc(v.summary)}</p>` : "") +
       `<div class="actions">${acts.map(([href, icon, label], i) =>
         `<a${i ? "" : ` class="primary"`} href="${esc(href)}" target="_blank" rel="noopener"><i class="ph ph-${icon}"></i>${label}</a>`).join("")}</div>` +
       (facts ? `<ul class="facts">${facts}</ul>` : "") +
       (img ? `<figure class="street"><img src="${img}" alt="Street map around ${esc(v.name)}" loading="lazy" width="512" height="320"><figcaption>Street map: ${ATTRIB}</figcaption></figure>` : "") +
-      (ranks.length ? `<h3>Where it ranks</h3><ul class="ranks">${ranks.map((r) => `<li><b>#${r.rank}</b>${esc(cap(shortLabel(r.cat)))}</li>`).join("")}</ul>` : "") +
+      (ranks.length ? `<h3>Where it ranks</h3><ul class="ranks">${ranks.map((r) => `<li><b>#${esc(r.rank)}</b>${esc(cap(shortLabel(r.cat)))}</li>`).join("")}</ul>` : "") +
       (v.dishes.length ? `<h3>Popular dishes</h3><div class="chips">${v.dishes.map((d) => `<span>${esc(d)}</span>`).join("")}</div>` : "") +
       (chips.length ? `<h3>Good to know</h3><div class="chips">${chips.map((d) => `<span>${esc(d)}</span>`).join("")}</div>` : "") +
       `<h3>Opening hours</h3>${hoursHtml(v.hours)}` +
-      (entry && Object.keys(entry.components).length ? `<h3>Why it ranks #${entry.rank} on ${esc(shortLabel(scored.cat))}</h3>${scoreHtml(entry)}` : "") +
-      (v.sources.length ? `<h3>Where it was recommended</h3><ul class="sources">${v.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><small>${esc(s.source)}${s.date ? ` ${s.date.slice(0, 7)}` : ""}</small></li>`).join("")}</ul>` : "") +
+      (entry && Object.keys(entry.components).length ? `<h3>Why it ranks #${esc(entry.rank)} on ${esc(shortLabel(scored.cat))}</h3>${scoreHtml(entry)}` : "") +
+      (v.sources.length ? `<h3>Where it was recommended</h3><ul class="sources">${v.sources.map((s) => `<li>${web(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}<small>${esc(s.source)}${s.date ? ` ${esc(String(s.date).slice(0, 7))}` : ""}</small></li>`).join("")}</ul>` : "") +
       `<p class="note">Checked ${esc((D.generated_at || "").slice(0, 10))}. Closed, moved or wrong? <a href="${esc(reportUrl(v))}" target="_blank" rel="noopener">Report it</a></p>` +
       `</div>`;
   }
@@ -591,7 +598,7 @@
     const max = parts[0][1] || 1;
     const adj = Object.entries(entry.adjustments || {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v > 0 ? "+" : ""}${v}`);
     return `<div class="score">${parts.map(([k, v]) => `<div><span>${esc(k.replace(/_/g, " "))}</span><i style="transform:scaleX(${(v / max).toFixed(3)})"></i><span>${v.toFixed(2)}</span></div>`).join("")}</div>` +
-      `<p class="note">Score ${entry.score}${adj.length ? `, with ${esc(adj.join(", "))}` : ""}. Weights per list are in config/categories.yaml.</p>`;
+      `<p class="note">Score ${esc(entry.score)}${adj.length ? `, with ${esc(adj.join(", "))}` : ""}. Weights per list are in config/categories.yaml.</p>`;
   }
 
   // ------------------------------------------------------------ promos view
