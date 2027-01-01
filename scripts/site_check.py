@@ -5,9 +5,11 @@
 URL defaults to $SGFH_SITE_URL, else http://localhost:8783 (the food-site container on the NAS); the public
 address is https://foodhunt.<tailnet>.ts.net.
 
---local DIR serves index.html, app.js, motion.js and styles.css from DIR instead of the server, so a
-page change can be checked against the live data before it is deployed. --perf adds timings at 4x
-CPU throttle (phone-like). Exit code 1 when any check fails. Needs `pip install playwright` and
+--local DIR serves the page from DIR (its scripts, styles and fonts too) instead of the server's copy,
+so a page change can be checked against the live data before it is deployed. Only the data (live/) is
+fetched from the server, by this script (see serve_local); a page file that DIR lacks is a 404, and
+the check stops at once when DIR is not a copy of site/. --perf adds timings at 4x CPU throttle
+(phone-like). Exit code 1 when any check fails. Needs `pip install playwright` and
 `playwright install chromium`.
 """
 
@@ -17,6 +19,9 @@ import os
 import statistics
 import sys
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 from playwright.sync_api import Page, sync_playwright
 
@@ -26,6 +31,10 @@ LOCAL = Path(sys.argv[sys.argv.index("--local") + 1]) if "--local" in sys.argv e
 if LOCAL:
     args = [a for a in args if Path(a) != LOCAL]
     URL = (args[0] if args else URL).rstrip("/")
+    # a mistyped DIR used to fall through to the server's files: the deployed page was checked, and it passed
+    missing = [n for n in ("index.html", "app.js", "styles.css") if not (LOCAL / n).is_file()]
+    if missing:
+        sys.exit(f"--local {LOCAL}: no {', '.join(missing)} there. Point it at a copy of site/.")
 PERF = "--perf" in sys.argv
 PAGE = 30
 failures: list[str] = []
@@ -78,26 +87,52 @@ EXPECT = """(cat) => { const D = window.SGFH, c = D.categories[cat];
   return { n: vs.length, coords: vs.filter((v) => v.lat != null && v.lng != null).length, worth: vs.filter((v) => v.worth).length, label: c.label }; }"""
 
 
-def setup(browser, phone: bool = False, near: dict | None = None):
+CTYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2"}
+_remote: dict[str, tuple[int, bytes, str]] = {}  # the server's answers, fetched once per check
+
+
+def serve_local(route) -> None:
+    """--local: answer every request to the site. A page file comes from DIR (sub-folders too, so a new
+    font is found); one that DIR lacks is a 404, because the server's copy in its place would put the
+    deployed page under test. Only the data (live/) is fetched from the server, here in Python, and
+    handed over. The page must not call the server itself: Chrome gives a document that the test tool
+    supplied no network address, counts it as public, and blocks its requests to a LAN address
+    ("more-private address space"), which left the page without its data."""
+    assert LOCAL is not None  # registered only with --local
+    url = route.request.url
+    rel = urlsplit(url[len(URL) :]).path.lstrip("/") or "index.html"  # the path inside the site
+    f = LOCAL / rel
+    if f.is_file():
+        route.fulfill(body=f.read_bytes(), content_type=CTYPES.get(f.suffix, "application/octet-stream"))
+        return
+    if not rel.startswith("live/"):
+        route.fulfill(status=404, body=b"", content_type="text/plain")
+        return
+    if url not in _remote:
+        try:
+            with urlopen(url, timeout=60) as r:
+                _remote[url] = (r.status, r.read(), r.headers.get_content_type())
+        except HTTPError as e:
+            _remote[url] = (e.code, b"", "text/plain")
+    status, body, ctype = _remote[url]
+    route.fulfill(status=status, body=body, content_type=ctype)
+
+
+def setup(browser, phone: bool = False, near: dict | None = None, geo: bool = False):
+    gps = {"geolocation": {"latitude": 1.3006, "longitude": 103.8559}, "permissions": ["geolocation"]}
     ctx = browser.new_context(
         viewport={"width": 390, "height": 844} if phone else {"width": 1440, "height": 900},
         is_mobile=phone,
         has_touch=phone,
+        **(gps if geo else {}),
     )
     if near:
         ctx.add_init_script(
             f"localStorage.setItem('sgfh-near', JSON.stringify({near!r}))".replace("'", '"', 0)
         )
     if LOCAL:
-        for name in ("index.html", "app.js", "motion.js", "styles.css"):
-            body = (LOCAL / name).read_bytes()
-            ctype = {"html": "text/html", "js": "text/javascript", "css": "text/css"}[
-                name.rsplit(".", 1)[1]
-            ]
-            # Playwright passes (route, request) to a 2+ argument handler, so the handler takes route only
-            serve = (lambda b, t: lambda route: route.fulfill(body=b, content_type=t))(body, ctype)
-            for path in ["/", "/index.html"] if name == "index.html" else ["/" + name]:
-                ctx.route(URL + path, serve)
+        # Playwright passes (route, request) to a 2+ argument handler, so the handler takes route only
+        ctx.route(lambda url: url.startswith(URL + "/"), serve_local)
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     pg.on(
@@ -204,14 +239,29 @@ def desktop(browser) -> None:
     pg.fill("#q", "chicken rice")
     pg.wait_for_timeout(400)
     frame(pg)
-    n_q = pg.evaluate("""() => { const D = window.SGFH; return Object.values(D.venues).filter((v) => { const hay = [v.name, v.name_zh, ...(v.cuisine || []), ...(v.cuisines || []), v.mrt, v.district, v.region, v.address, ...(v.tags || [])].join(' ').toLowerCase();
-      return ['chicken', 'rice'].every((w) => hay.includes(w)); }).length; }""")
+    n_q, w_q = pg.evaluate("""() => { const D = window.SGFH; const m = Object.values(D.venues).filter((v) => { const hay = [v.name, v.name_zh, ...(v.cuisine || []), ...(v.cuisines || []), v.mrt, v.district, v.region, v.address, ...(v.tags || [])].join(' ').toLowerCase();
+      return ['chicken', 'rice'].every((w) => hay.includes(w)); }); return [m.length, m.filter((v) => v.worth).length]; }""")
+    n_all = len(pg.evaluate("Object.keys(window.SGFH.venues)"))
     check(
         "search: results match",
-        count_text(pg) == f"{n_q} of {len(pg.evaluate('Object.keys(window.SGFH.venues)'))} places"
-        and rows(pg) == min(PAGE, n_q),
+        count_text(pg) == f"{n_q} of {n_all} places" and rows(pg) == min(PAGE, n_q),
         (count_text(pg), n_q),
     )
+    # the worth chip stays with a search: it used to hide there while its filter went on applying
+    chip = pg.locator("#worth-chip")
+    if chip.is_visible():
+        chip.click()
+        frame(pg)
+        got = (count_text(pg), settled(pg, "#worth-chip"), chip.get_attribute("aria-pressed"))
+        check(
+            "search: worth chip filters the results",
+            got == (f"{w_q} of {n_all} places", f"{w_q} worth going", "true"),
+            got,
+        )
+        chip.click()
+        frame(pg)
+    else:
+        check("search: worth chip filters the results", False, "the chip is hidden during a search")
     pg.fill("#q", "")
     pg.wait_for_timeout(400)
     frame(pg)
@@ -272,6 +322,14 @@ def desktop(browser) -> None:
         pg.locator(".leaflet-popup").count() == 1
         and name in pg.locator(".leaflet-popup").inner_text(),
     )
+    # on a wide screen the drawer takes the place of the list: the map beside it stays in view
+    check(
+        "drawer leaves the map in view",
+        pg.evaluate(
+            """() => { const r = document.getElementById('map').getBoundingClientRect();
+      return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.map-wrap'); }"""
+        ),
+    )
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(300)
     check(
@@ -307,6 +365,23 @@ def desktop(browser) -> None:
     else:
         check("popup tip found", False)
 
+    # verdict line: "#N on its list" is given a list's name only when a list here has the place at #N.
+    # site.py swaps some scraped lists for hand-picked ones, and the page once printed its own rank there.
+    picks = pg.evaluate("""() => { const D = window.SGFH, ranks = {}, out = {};
+      for (const [k, c] of Object.entries(D.categories)) if (k !== 'all' && !c.derived) for (const r of c.ranked) (ranks[r.id] ||= []).push(r.rank);
+      for (const v of Object.values(D.venues)) { const m = /^#(\\d+) on its list$/.exec(v.why); if (!m) continue;
+        out[(ranks[v.id] || []).includes(Number(m[1])) ? 'named' : 'as it came'] ||= [v.id, v.why, m[1]]; }
+      return out; }""")
+    bad = []
+    for kind, (pick, why, n) in picks.items():
+        go(pg, f"#all/all/{pick}")
+        got = pg.locator("#drawer-body .verdict span").inner_text().strip()
+        if not (got.startswith(f"#{n} in ") if kind == "named" else got == why):
+            bad.append((kind, why, got))
+    check("verdict: a rank is printed only where the page shows it", not bad, bad or sorted(picks))
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(300)
+
     # deep links, theme, promos
     load(pg, f"#all/all/{vid}")
     check(
@@ -333,6 +408,14 @@ def desktop(browser) -> None:
         "promos view",
         pg.locator("#promos-view").is_visible() and not pg.locator("#list-view").is_visible(),
     )
+    n_p = pg.evaluate(
+        "Object.values(window.SGFH.venues).filter((v) => v.promo && v.lat != null && v.lng != null).length"
+    )
+    check(
+        "promos view: the map shows the places with a deal",
+        n_p == 0 or map_note(pg) == f"{n_p} on the map",
+        (n_p, map_note(pg)),
+    )
     go(pg, "#all")
     check("back to the list", pg.locator("#list-view").is_visible() and rows(pg) > 0)
     ctx.close()
@@ -346,7 +429,57 @@ def near_me(browser) -> None:
     check("near me: cards show distance", len(d) == rows(pg) and rows(pg) > 0, d[:3])
     km = [float(x.split()[0]) / (1000 if x.endswith(" m") else 1) for x in d]
     check("near me: closest first", km == sorted(km), km[:5])
+    check(
+        "near me: no rank numbers (the list is in distance order)",
+        pg.evaluate("[...document.querySelectorAll('#rows .row')].every((b) => b.dataset.rank === '')"),
+    )
     check("near me: label shown", "Bugis" in pg.locator("#near-label").inner_text())
+    # A typed place is found in the page's own data. OneMap's search answered this until it began to
+    # refuse calls without a token (401), and the page then said "Nothing found" to every query.
+    pg.click("#near-change")
+    pg.wait_for_selector("#near-form:not([hidden])", timeout=15000)
+    pg.fill("#near-q", "Orchard")
+    pg.press("#near-q", "Enter")
+    frame(pg)
+    found = pg.locator("#near-results button").all_inner_texts()
+    if found:
+        pg.locator("#near-results button").first.click()
+        frame(pg)
+    check(
+        "near me: a typed place is found and used",
+        found[:1] == ["Orchard MRT"] and "Orchard MRT" in pg.locator("#near-label").inner_text(),
+        found,
+    )
+    ctx.close()
+
+
+def promos_first(browser) -> None:
+    # The page opened on #promos: no list has been drawn yet, so a search or Near me has to open one.
+    # Both used to draw the hidden list instead (an error, and the list's pins on the promos map).
+    ctx, pg = setup(browser, geo=True)
+    pg.goto(URL + "/#promos", wait_until="load")
+    pg.wait_for_function("window.SGFH", timeout=60000)
+    frame(pg)
+    pg.fill("#q", "chicken rice")
+    pg.wait_for_timeout(400)
+    frame(pg)
+    check(
+        "promos first: a search opens the list",
+        pg.locator("#list-view").is_visible() and rows(pg) > 0 and pg.evaluate("location.hash") == "#all/all",
+        (rows(pg), pg.evaluate("location.hash")),
+    )
+    pg.fill("#q", "")
+    pg.wait_for_timeout(400)
+    go(pg, "#promos")
+    pg.click("#near-btn")
+    pg.wait_for_timeout(1000)  # GPS answers on https and localhost; elsewhere the page asks where you are
+    frame(pg)
+    check(
+        "promos: Near me opens the list",
+        pg.locator("#list-view").is_visible()
+        and (pg.locator("#near-bar").is_visible() or pg.locator("#near-form").is_visible()),
+        pg.evaluate("location.hash"),
+    )
     ctx.close()
 
 
@@ -357,6 +490,35 @@ def phone(browser) -> None:
     box = pg.locator("#groups").bounding_box()
     check(
         "phone: list bar pinned to the bottom", box and abs(box["y"] + box["height"] - 844) < 2, box
+    )
+    # full-screen map: its buttons must lie on top of the top bar (they were under it until 2027-01-01)
+    pg.locator("#expand-btn").tap()
+    pg.wait_for_timeout(400)
+    on_top = pg.evaluate(
+        """() => ['#expand-btn', '#near-btn', '.leaflet-control-zoom-in'].every((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(s); })"""
+    )
+    check(
+        "phone: full-screen map buttons can be tapped",
+        pg.locator(".map-wrap.expanded").count() == 1 and on_top,
+    )
+    pg.locator("#expand-btn").tap()
+    pg.wait_for_timeout(400)
+    check("phone: full-screen map closes", pg.locator(".map-wrap.expanded").count() == 0)
+    # Where fingers scroll the page the small map is a preview and must not take the drag: a phone, and
+    # a touch tablet below the three-column width (1180 px). Above that the map is a column and pans.
+    drags = {}
+    for w in (390, 1024, 1280):
+        pg.set_viewport_size({"width": w, "height": 844})
+        frame(pg)
+        drags[w] = pg.evaluate("document.getElementById('map').classList.contains('leaflet-grab')")
+    pg.set_viewport_size({"width": 390, "height": 844})
+    frame(pg)
+    check(
+        "touch: the small map leaves the drag to the page",
+        drags == {390: False, 1024: False, 1280: True},
+        drags,
     )
     pg.locator('#groups button[data-by="cuisine"]').tap()
     frame(pg)
@@ -374,6 +536,31 @@ def phone(browser) -> None:
     pg.wait_for_timeout(400)
     check("phone: card opens the drawer", pg.locator("#drawer[open]").count() == 1)
     ctx.close()
+
+
+SHIFT = """window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries())
+  if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: 'layout-shift', buffered: true });"""
+
+
+def steady(browser) -> None:
+    """The page must not move while it loads: on 2027-01-01 a chip put in after the first paint pushed
+    the list down (0.15 on a phone). Read the way a phone sees it, 4x slower CPU and a 10 Mbit/s line,
+    so the loading state is on screen before the data arrives. Google counts 0.1 and under as good."""
+    shift = {}
+    for w, h, touch in ((390, 844, True), (820, 1180, False), (1440, 900, False)):
+        ctx, pg = setup(browser, phone=touch)
+        pg.set_viewport_size({"width": w, "height": h})
+        pg.add_init_script(SHIFT)
+        cdp = ctx.new_cdp_session(pg)
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        cdp.send("Network.enable")
+        slow = {"offline": False, "latency": 100, "downloadThroughput": 10e6 / 8, "uploadThroughput": 5e6 / 8}
+        cdp.send("Network.emulateNetworkConditions", slow)
+        load(pg)
+        pg.wait_for_timeout(2500)  # the count-ups and a late font
+        shift[w] = round(pg.evaluate("window.__shift"), 3)
+        ctx.close()
+    check("load: the page does not move while it loads", max(shift.values()) < 0.02, shift)
 
 
 def perf(browser) -> None:
@@ -417,7 +604,9 @@ with sync_playwright() as p:
     print(f"site: {URL}" + (f"  (page files from {LOCAL})" if LOCAL else ""))
     desktop(b)
     near_me(b)
+    promos_first(b)
     phone(b)
+    steady(b)
     check("no console errors", not errors, errors[:5])
     if PERF:
         perf(b)

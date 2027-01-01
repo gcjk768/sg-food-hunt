@@ -31,7 +31,8 @@
     .then((r) => { if (!r.ok) throw new Error("data.json " + r.status); return r.json(); })
     .then(setup)
     .catch((e) => {
-      $("lede").textContent = "The data file is missing. Run `sgfh site` once and reload.";
+      $("rows").innerHTML = `<li class="empty"><b>The data file is missing</b>Run <code>sgfh site</code> once and reload.</li>`;
+      document.body.classList.add("loaded");
       console.error(e);
     });
 
@@ -67,7 +68,7 @@
       D.groups.push({ key: "cuisine-" + slug, label: c, icon: CUISINE_ICONS[c] || "fork-knife", categories: ["cuisine_" + slug], by: "cuisine" });
     }
     D.groups.unshift({ key: "all", label: "All", icon: "squares-four", categories: ["all"] });
-    renderLede();
+    renderFoot();
     renderGroups();
     renderChanges();
     renderPromosView();
@@ -87,6 +88,7 @@
         { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
     });
     route();
+    document.body.classList.add("loaded"); // the list column leaves its loading state (styles.css)
     window.SGFH = D; // read by motion.js (totals, freshness)
     document.dispatchEvent(new Event("sgfh:ready"));
   }
@@ -94,7 +96,12 @@
   // ------------------------------------------------------------ routing
   function route() {
     const parts = location.hash.replace(/^#/, "").split("/").filter(Boolean);
-    if (parts[0] === "promos") { state.view = "promos"; showView(); return; }
+    if (parts[0] === "promos") { // the map shows what the page lists: here, the places with a deal
+      state.view = "promos";
+      showView(); renderGroups(); closeDrawer(false);
+      renderMarkers(Object.values(D.venues).filter((v) => v.promo));
+      return;
+    }
     state.view = "list";
     const groups = D.groups;
     const g = groups.find((x) => x.key === parts[0]) || groups[0];
@@ -110,19 +117,18 @@
     else closeDrawer(false);
   }
   const setHash = (h) => { if (location.hash !== "#" + h) location.hash = h; else route(); };
-  const listHash = () => `${state.group}/${state.cat}`;
+  // "all/all": no list has been opened yet (the page was loaded on #promos), so a way back to the list is the All list
+  const listHash = () => (state.cat ? `${state.group}/${state.cat}` : "all/all");
 
   function showView() {
     $("list-view").hidden = state.view !== "list";
     $("promos-view").hidden = state.view !== "promos";
     $("changes").hidden = state.view !== "list" || !($("changes-list").children.length);
+    $("promos-link").setAttribute("aria-current", state.view === "promos" ? "page" : "false");
   }
 
-  // ------------------------------------------------------------ hero
-  function renderLede() {
-    const n = Object.keys(D.venues).length;
-    const when = D.run_finished_at ? fmtDate(D.run_finished_at) : D.run_id;
-    $("lede").textContent = `${n} places, re-ranked every morning. Last run ${when}.`;
+  // ------------------------------------------------------------ footer and the promos count
+  function renderFoot() {
     $("promos-link").dataset.count = String(D.promos.count || 0);
     $("foot").innerHTML =
       `<span>Basemap ${ATTRIB}, ${SAT_ATTRIB}</span>` +
@@ -147,13 +153,13 @@
     }
     groupsBy = state.by;
     const modes = D.groups.some((g) => g.by === "cuisine")
-      ? `<li class="by" role="group" aria-label="Browse by">` + [["category", "Category"], ["cuisine", "Cuisine"]].map(([m, label]) =>
+      ? `<li class="by" aria-label="Browse by">` + [["category", "Category"], ["cuisine", "Cuisine"]].map(([m, label]) =>
         `<button type="button" data-by="${m}" aria-pressed="${state.by === m}">${label}</button>`).join("") + `</li>`
       : "";
     $("groups").innerHTML = modes + D.groups.filter((g) => !g.by || g.by === state.by).map((g) => {
       const n = new Set(g.categories.flatMap((c) => D.categories[c].ranked.map((r) => r.id))).size;
       return `<li><button type="button" data-g="${esc(g.key)}" aria-pressed="${g.key === state.group && state.view === "list"}">` +
-        `<i class="ph ph-${esc(g.icon)}" aria-hidden="true"></i>${esc(g.label)} <span class="n">${n}</span></button></li>`;
+        `<i class="ph ph-${esc(g.icon)}" aria-hidden="true"></i><span class="t">${esc(g.label)}</span> <span class="n">${n}</span></button></li>`;
     }).join("");
     $("groups").querySelectorAll("button[data-g]").forEach((b) => b.onclick = () => { $("q").value = ""; state.q = ""; setHash(b.dataset.g); });
     $("groups").querySelectorAll("button[data-by]").forEach((b) => b.onclick = () => { state.by = b.dataset.by; renderGroups(); });
@@ -178,12 +184,14 @@
   // ------------------------------------------------------------ list
   function renderTabs() {
     const g = D.groups.find((x) => x.key === state.group);
-    $("list-title").textContent = state.q ? "Search results" : g.label;
+    $("list-title").textContent = state.q ? "Search results" : g.key === "all" ? "All places" : g.label;
+    // "Cheap eats (about S$15 a person)": the name, then the bracket as a quieter note. The full label is the tooltip.
     const tabs = g.categories.map((c) => {
-      const cat = D.categories[c];
-      return `<li role="presentation"><button type="button" role="tab" data-c="${esc(c)}" aria-selected="${c === state.cat}">${esc(cat.label)}</button></li>`;
+      const [, name, note] = cap(shortLabel(c)).match(/^(.*?)(?:\s*\((.*)\))?$/);
+      return `<li role="presentation"><button type="button" role="tab" data-c="${esc(c)}" aria-selected="${c === state.cat}" title="${esc(D.categories[c].label)}">` +
+        `${esc(name)}${note ? `<small>${esc(note)}</small>` : ""}</button></li>`;
     });
-    $("tabs").innerHTML = g.categories.length > 1 ? tabs.join("") : "";
+    $("tabs").innerHTML = g.categories.length > 1 && !state.q ? tabs.join("") : ""; // a search covers every list: its tabs would do nothing
     $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => setHash(`${state.group}/${b.dataset.c}`));
   }
 
@@ -208,16 +216,13 @@
     return q.split(/\s+/).every((w) => hay.includes(w));
   }
 
-  function currentItems() {
-    const f = filters();
-    if (state.q) {
-      const q = state.q.toLowerCase();
-      return nearSort(Object.values(D.venues).filter((v) => matches(v, q) && passes(v, f))
-        .map((v) => ({ v, rank: (rankIndex[v.id] || [])[0] }))
-        .sort((a, b) => (a.rank?.rank ?? 999) - (b.rank?.rank ?? 999)));
-    }
-    return nearSort(D.categories[state.cat].ranked.map((r) => ({ v: D.venues[r.id], rank: { rank: r.rank, cat: state.cat }, scored: r }))
-      .filter((x) => passes(x.v, f)));
+  // What the list or the search covers, before the filters and Near me.
+  function scope() {
+    if (!state.q) return D.categories[state.cat].ranked.map((r) => ({ v: D.venues[r.id], rank: { rank: r.rank, cat: state.cat }, scored: r }));
+    const q = state.q.toLowerCase();
+    return Object.values(D.venues).filter((v) => matches(v, q))
+      .map((v) => ({ v, rank: best(v) }))
+      .sort((a, b) => (a.rank?.rank ?? 999) - (b.rank?.rank ?? 999));
   }
   // Near me: keep places with coordinates inside the radius, closest first
   function nearSort(items) {
@@ -230,16 +235,24 @@
   }
 
   function renderList() {
-    const items = currentItems();
-    const total = state.q ? Object.keys(D.venues).length : D.categories[state.cat].ranked.length;
+    const all = scope(), f = filters();
+    const items = nearSort(all.filter((x) => passes(x.v, f)));
+    const total = state.q ? Object.keys(D.venues).length : all.length;
     $("list-count").textContent = items.length === total ? `${items.length} places` : `${items.length} of ${total} places`;
-    const base = state.q ? [] : D.categories[state.cat].ranked.map((r) => D.venues[r.id]);
-    const worthN = base.filter((v) => v.worth).length;
-    $("worth-chip").hidden = !base.length;
-    $("worth-chip").setAttribute("aria-pressed", String($("f-worth").checked));
-    $("worth-chip").innerHTML = `<i class="ph ph-fill ph-check-circle"></i>${worthN} worth going`;
+    // The chip counts within the list or the search, and stays in view while its filter is on: it was
+    // hidden during a search, where the filter went on applying with nothing on screen to say so.
+    $("worth-chip").hidden = !all.length && !f.worth;
+    $("worth-chip").setAttribute("aria-pressed", String(f.worth));
+    $("worth-chip").innerHTML = `<i class="ph ph-check-circle"></i>${all.filter((x) => x.v.worth).length} worth going`;
+    $("f-reset").hidden = !Object.values(filters()).some(Boolean); // beside the count, so it is in view on a phone too
+    // a menu chip names what it filters ("Region") until a value is chosen, then shows the value and looks selected
+    $("filters").querySelectorAll("select").forEach((s) => {
+      s.parentElement.classList.toggle("set", !!s.value);
+      s.previousElementSibling.textContent = s.value ? s.selectedOptions[0].text : s.dataset.label;
+    });
+    $("rows").dataset.mode = inOrder() ? "ranked" : "plain"; // a search or Near me re-sorts the list: no rank column
     const page = items.slice(0, state.shown);
-    $("rows").innerHTML = page.length ? page.map((x, i) => rowHtml(x, i)).join("") :
+    $("rows").innerHTML = page.length ? page.map((x) => rowHtml(x)).join("") :
       `<li class="empty"><b>Nothing matches</b>Loosen a filter or clear the search.</li>`;
     $("rows").querySelectorAll(".row").forEach((b) => {
       b.onclick = () => openVenue(b.dataset.v);
@@ -251,41 +264,58 @@
     renderMarkers(items.map((x) => x.v));
   }
 
-  function rowHtml({ v, rank, dist }, i) {
-    const r = rank ? rank.rank : null;
-    const best = (rankIndex[v.id] || [])[0];
-    const rankLabel = rank && state.q ? `<small style="font:500 0.7rem var(--mono);display:block;color:var(--ink-3)">${esc(shortLabel(rank.cat))}</small>` : "";
-    const bestLine = !state.q && state.cat === "all" && best ? `<span class="best"><i class="ph ph-trophy"></i>#${best.rank} ${esc(shortLabel(best.cat))}</span>` : "";
-    const meta = [
-      dist != null ? `<span class="dist"><i class="ph ph-navigation-arrow"></i>${fmtKm(dist)}</span>` : "",
-      bestLine,
-      cuisineOf(v).length ? `<span><i class="ph ph-fork-knife"></i>${esc(cuisineOf(v).slice(0, 3).join(", "))}</span>` : "",
-      v.price_level ? `<span><i class="ph ph-coins"></i>${"$".repeat(v.price_level)}${v.per_pax ? ` about S$${Math.round(v.per_pax)} each` : ""}${v.price_est ? " (estimate)" : ""}</span>` : (v.price_text ? `<span><i class="ph ph-coins"></i>${esc(v.price_text)}</span>` : ""),
-      v.mrt ? `<span><i class="ph ph-train"></i>${esc(v.mrt)}</span>` : (v.region ? `<span><i class="ph ph-map-pin"></i>${esc(v.region)}</span>` : ""),
-      v.rating ? `<span><i class="ph ph-star"></i>${v.rating} (${v.reviews ?? "?"})</span>` : "",
+  /* One row, the same shape in every list: rank | name, one line of facts, two lines of summary, what to
+     order | the verdict. Facts are plain text (no icon per fact) and each thing is said once. Everything
+     inside the <button> is a <span>: a button may only hold phrasing content. */
+  const inOrder = () => !state.q && !state.near; // the list is shown in rank order
+  function rowHtml({ v, rank, dist }) {
+    const r = rank && inOrder() ? rank.rank : null;
+    const cuisine = cuisineOf(v).filter((c) => c !== "Halal").slice(0, 3); // Halal has its own fact below
+    const price = v.price_level
+      ? "$".repeat(v.price_level) + (v.per_pax ? ` ${v.price_est ? "est." : "about"} S$${Math.round(v.per_pax)}` : "")
+      : priceNote(v).length <= 28 ? priceNote(v) : ""; // a whole menu of prices is for the drawer, not a row
+    const facts = [
+      dist != null ? `<span class="dist">${fmtKm(dist)}</span>` : "",
+      cuisine.length ? `<span>${esc(cuisine.join(", "))}</span>` : "",
+      price ? `<span>${esc(price)}</span>` : "",
+      v.mrt ? `<span>${esc(v.mrt)} MRT</span>` : (v.region ? `<span>${esc(v.region)}</span>` : ""),
+      v.michelin && v.michelin !== v.why ? `<span>${esc(v.michelin)}</span>` : "", // the verdict already names the award
+      v.halal ? `<span>Halal</span>` : "",
+      v.buffet ? `<span>Buffet</span>` : "",
     ].filter(Boolean).join("");
-    const badges = [
-      v.new ? `<span class="badge new">New</span>` : "",
-      v.michelin ? `<span class="badge mich"><i class="ph ph-fill ph-medal"></i>${esc(v.michelin)}</span>` : "",
-      v.promo ? `<span class="badge promo"><i class="ph ph-gift"></i>Promo</span>` : "",
-      v.buffet ? `<span class="badge">Buffet</span>` : "",
-      v.halal ? `<span class="badge">Halal</span>` : "",
-    ].filter(Boolean).join("");
-    return `<li data-p><button type="button" class="row" style="--i:${Math.min(i, 20)}" data-v="${esc(v.id)}" data-rank="${r ?? ""}">` +
-      `<span class="rank">${r ?? "·"}${rankLabel}</span>` +
-      `<span><h3 class="name">${esc(v.name)}${v.name_zh ? `<span class="zh">${esc(v.name_zh)}</span>` : ""}</h3>` +
-      `<div class="meta">${meta}</div>` +
-      (v.summary ? `<p class="summary">${esc(v.summary)}</p>` : "") +
-      (v.dishes.length ? `<p class="dishes"><i class="ph ph-bowl-food"></i>${esc(v.dishes.slice(0, 5).join(" · "))}</p>` : "") +
-      (badges ? `<div class="badges">${badges}</div>` : "") + `</span>` +
-      `<span class="side">${verdictBadge(v)}</span></button></li>`;
+    const flags = (v.new ? `<span class="tag new">New</span>` : "") + (v.promo ? `<span class="tag">Promo</span>` : "");
+    return `<li data-p><button type="button" class="row" data-v="${esc(v.id)}" data-rank="${r ?? ""}">` +
+      `<span class="rank">${r ?? ""}</span>` +
+      `<span class="text"><span class="head"><span class="name">${esc(v.name)}${v.name_zh ? ` <span class="zh">${esc(v.name_zh)}</span>` : ""}</span>${flags}</span>` +
+      (facts ? `<span class="meta">${facts}</span>` : "") +
+      (v.summary ? `<span class="summary">${esc(v.summary)}</span>` : "") +
+      (v.dishes.length ? `<span class="dishes"><b>Try</b> ${esc(v.dishes.slice(0, 5).join(", "))}</span>` : "") +
+      `</span><span class="side">${verdictHtml(v)}</span></button></li>`;
   }
-  const verdictBadge = (v) => (v.worth
-    ? `<span class="badge worth"><i class="ph ph-fill ph-check-circle"></i>Worth going</span>`
-    : `<span class="badge nope"><i class="ph ph-x-circle"></i>${v.why === "too little proof yet" ? "Not yet" : "Skip"}</span>`) +
-    `<small class="why">${esc(v.why)}</small>`;
+  const best = (v) => (rankIndex[v.id] || [])[0];
+  /* verdict() in sgfoodhunt/diff.py gives "#2 on its list" without naming the list. The page names it when
+     one of its lists has the place at that rank. It cannot always: the number is a rank on a scraped list,
+     and site.py replaces some of those with a hand-picked list (ice cream, izakaya) where the place sits
+     lower or not at all. Those keep the words as they came (28 of 100 on 2027-01-01); never print a rank
+     from another list under the verdict's name. */
+  const RANK_WHY = /^#(\d+) on its list$/, UNPROVEN = "too little proof yet";
+  const inList = (b) => `#${b.rank} in ${shortLabel(b.cat).replace(/(:| \().*$/, "")}`;
+  const whyList = (v) => { const m = RANK_WHY.exec(v.why); return m && (rankIndex[v.id] || []).find((r) => r.rank === Number(m[1])); };
+  const reason = (v) => { const b = whyList(v); return b ? inList(b) : v.why; };
+  /* Beside a row: a mark only when there is a verdict to give. Three places in four are "too little proof
+     yet", so that is the silent default (the drawer still says it); those rows show where else they rank. */
+  function verdictHtml(v) {
+    const b = best(v), here = (r) => !!r && inOrder() && r.cat === state.cat; // the row's own number already says it
+    const mark = v.worth ? `<span class="verdict good"><i class="ph ph-check-circle"></i>Worth going</span>`
+      : v.why === UNPROVEN ? "" : `<span class="verdict skip">Skip</span>`;
+    const line = v.why === UNPROVEN ? (b && !here(b) ? inList(b) : "") : here(whyList(v)) ? "" : reason(v);
+    return mark + (line ? `<small class="why">${esc(line)}</small>` : "");
+  }
   const cuisineOf = (v) => (v.cuisine.length ? v.cuisine : v.cuisines || []);
   const shortLabel = (cat) => D.categories[cat]?.label.replace(/^Best /, "") || cat;
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  // price_text is free text from the blogs: "$$" again (the price level already says it), "Not specified", or a real note
+  const priceNote = (v) => { const t = (v.price_text || "").trim(); return /specified/i.test(t) || (v.price_level && /^\$+$/.test(t)) ? "" : t; };
 
   function wireFilters() {
     $("filters").querySelectorAll("input,select").forEach((el) => el.onchange = () => { state.shown = PAGE; renderList(); });
@@ -293,7 +323,7 @@
     $("more").onclick = () => { state.shown += PAGE; renderList(); };
     $("worth-chip").onclick = () => { $("f-worth").checked = !$("f-worth").checked; state.shown = PAGE; renderList(); };
     let t;
-    $("q").oninput = () => { clearTimeout(t); t = setTimeout(() => { state.q = $("q").value.trim(); state.shown = PAGE; if (state.view !== "list") setHash(listHash()); renderTabs(); renderList(); }, 120); };
+    $("q").oninput = () => { clearTimeout(t); t = setTimeout(() => { state.q = $("q").value.trim(); state.shown = PAGE; if (state.view !== "list") return setHash(listHash()); renderTabs(); renderList(); }, 120); }; // typed on the promos page: route() opens the list and draws the results
     $("close").onclick = () => closeDrawer();
     $("scrim").onclick = () => closeDrawer();
     addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (state.big) expandMap(false); else closeDrawer(); });
@@ -306,14 +336,15 @@
       L.tileLayer(SAT, { attribution: SAT_ATTRIB, maxZoom: 19, minZoom: 11 }),
       L.tileLayer(SAT_LABELS, { maxZoom: 19, minZoom: 11 }),
     ]).addTo(map);
-    map.setMaxBounds([[1.144, 103.535], [1.494, 104.502]]);
+    // Even on both sides of the island (103.82 E). A map wider than these bounds (full screen) is centred on
+    // them, and the old east edge, 104.502, pushed Singapore to the left of the screen.
+    map.setMaxBounds([[1.144, 103.535], [1.494, 104.105]]);
     layer = L.layerGroup().addTo(map);
     // Pins are drawn on one canvas, not one DOM element per place: with 750+ places, DOM pins made every
     // list switch, filter and keystroke rebuild and re-composite hundreds of layers (the lag on phones).
     // tolerance widens the tap target. ponytail: no pop-in or ping animation on canvas pins.
     pins = L.canvas({ padding: 0.5, tolerance: 6 });
-    new MutationObserver(() => { pinC = null; const c = pinColours(); for (const m of Object.values(markers)) m.setStyle({ fillColor: m.worth ? c.worth : c.dim }); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    map.on("zoomend", () => { const r = pinR(); for (const m of Object.values(markers)) m.setRadius(r); });
     map.on("click", (e) => {
       if (state.picking) return setNear(e.latlng.lat, e.latlng.lng, "the spot you tapped");
       if (!state.big) expandMap(true);
@@ -321,9 +352,21 @@
     L.DomEvent.disableClickPropagation(document.querySelector(".map-tools"));
     $("expand-btn").onclick = () => expandMap(!state.big);
     $("near-btn").onclick = () => nearMe();
+    NARROW.addEventListener("change", mapTouch);
+    mapTouch();
+  }
+  // Where the map is a block in the page and fingers do the scrolling (a phone, and a touch tablet below the
+  // three-column width) the small map is a preview: a finger dragged across it scrolls the page (it used to
+  // pan the map and trap the scroll), and a tap opens it full screen, where it pans and zooms as usual. A
+  // mouse at the same width keeps dragging: its wheel scrolls the page.
+  const NARROW = matchMedia("(max-width: 899px), (max-width: 1179px) and (pointer: coarse)");
+  function mapTouch() {
+    const on = state.big || !NARROW.matches;
+    for (const h of ["dragging", "touchZoom"]) map[h][on ? "enable" : "disable"]();
   }
   function expandMap(on) {
     state.big = on;
+    mapTouch();
     document.querySelector(".map-wrap").classList.toggle("expanded", on);
     document.body.classList.toggle("map-open", on);
     $("expand-btn").setAttribute("aria-pressed", String(on));
@@ -332,6 +375,7 @@
     setTimeout(() => map.invalidateSize(), 60);
   }
   function nearMe() {
+    closeDrawer(); // on a wide screen the drawer lies over the list that is about to be re-sorted
     const ask = (why) => {
       state.picking = true;
       map.getContainer().classList.add("picking");
@@ -359,7 +403,10 @@
     $("near-bar").hidden = false;
     $("near-label").textContent = `Near ${label}`;
     if (save) { try { localStorage.setItem(NEAR_KEY, JSON.stringify(state.near)); } catch (_) { /* private mode */ } }
-    renderList();
+    // Pressed on the promos page: open the list, and route() draws it sorted (drawing the hidden list here
+    // threw when no list had been opened yet, and put the list's pins on the promos map).
+    if (state.view !== "list") setHash(listHash());
+    else if (state.cat) renderList(); // no list yet = the saved place restored at start-up: the first route() draws it
   }
   function clearNear() {
     state.near = null;
@@ -370,25 +417,31 @@
     try { localStorage.removeItem(NEAR_KEY); } catch (_) { /* private mode */ }
     renderList();
   }
-  const title = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  /* "Where are you?" is answered from the page's own places: an MRT station (the middle of the places
+     beside it, about half a km out at most), then any place whose name or address has the words (a mall,
+     a street, a postal code). OneMap's search did this until it began to refuse calls without a token
+     (401 "Unauthorized", seen 2027-01-01), which the page reported as "Nothing found" for every query.
+     ponytail: finds only what a listed place has; an exact address needs a OneMap token kept on a server. */
+  function findPlace(q) {
+    const words = q.toLowerCase().split(/\s+/), has = (s) => words.every((w) => (s || "").toLowerCase().includes(w));
+    const geo = Object.values(D.venues).filter((v) => v.lat != null && v.lng != null);
+    const mid = (vs, k) => vs.reduce((s, v) => s + v[k], 0) / vs.length;
+    const stations = [...new Set(geo.map((v) => v.mrt).filter(has))].sort((a, b) => a.length - b.length) // "Bedok" before "Bedok North"
+      .map((m) => { const vs = geo.filter((v) => v.mrt === m); return [`${m} MRT`, mid(vs, "lat"), mid(vs, "lng")]; });
+    return [...stations, ...geo.filter((v) => has(v.name) || has(v.address)).map((v) => [v.name, v.lat, v.lng])].slice(0, 5);
+  }
   function wireNear() {
     $("near-form").onsubmit = (e) => {
       e.preventDefault();
       const q = $("near-q").value.trim();
       if (!q) return;
-      $("near-results").innerHTML = "<li><small>Searching OneMap...</small></li>";
-      fetch(`https://www.onemap.gov.sg/api/common/elastic/search?searchVal=${encodeURIComponent(q)}&returnGeom=Y&getAddrDetails=N&pageNum=1`)
-        .then((r) => r.json())
-        .then((d) => {
-          const res = (d.results || []).slice(0, 5);
-          $("near-results").innerHTML = res.length
-            ? res.map((r, i) => `<li><button type="button" data-i="${i}">${esc(title(r.SEARCHVAL))}</button></li>`).join("")
-            : "<li><small>Nothing found. Try a postal code or an MRT name.</small></li>";
-          $("near-results").querySelectorAll("button").forEach((b) => {
-            b.onclick = () => { const r = res[b.dataset.i]; setNear(Number(r.LATITUDE), Number(r.LONGITUDE), title(r.SEARCHVAL)); };
-          });
-        })
-        .catch(() => { $("near-results").innerHTML = "<li><small>OneMap search did not answer. Tap the map instead.</small></li>"; });
+      const res = findPlace(q);
+      $("near-results").innerHTML = res.length
+        ? res.map(([label], i) => `<li><button type="button" data-i="${i}">${esc(label)}</button></li>`).join("")
+        : "<li><small>No place on these lists matches. Try an MRT station, or tap the map.</small></li>";
+      $("near-results").querySelectorAll("button").forEach((b) => {
+        b.onclick = () => { const [label, lat, lng] = res[b.dataset.i]; setNear(lat, lng, label); };
+      });
     };
     $("near-cancel").onclick = () => { state.picking = false; map.getContainer().classList.remove("picking"); $("near-form").hidden = true; };
     $("near-change").onclick = () => nearMe();
@@ -399,26 +452,24 @@
       if (saved && typeof saved.lat === "number") setNear(saved.lat, saved.lng, saved.label, false);
     } catch (_) { /* bad saved value */ }
   }
-  const PIN = { radius: 7, weight: 2.5, color: "#15123b", fillOpacity: 1, bubblingMouseEvents: false };
+  /* Pins sit on the same satellite picture in both themes, so their colours are fixed here (no CSS
+     lookup, nothing to recolour on a theme switch). Small with a hairline edge, and they grow as the map
+     zooms in: at island zoom a list can hold 1,700 pins, and 19 px discs merged into one blob. */
+  const PIN = { weight: 1, color: "#14122e", fillOpacity: 1, bubblingMouseEvents: false };
+  const PIN_FILL = { worth: "#ff6a3d", dim: "#d7d5e6", hot: "#ffffff" };
+  const pinR = () => { const z = map.getZoom(); return z <= 11 ? 3.5 : z === 12 ? 4.5 : z === 13 ? 5.5 : 7; };
   const HOVER = matchMedia("(hover: hover)").matches;
-  // Read once per theme: getComputedStyle in the middle of a render makes the browser restyle the
-  // whole page on the spot (about a third of each list switch on a phone, measured 2026-12-27).
-  let pinC = null;
-  const pinColours = () => {
-    if (pinC) return pinC;
-    const cs = getComputedStyle(document.documentElement);
-    return (pinC = { worth: cs.getPropertyValue("--accent").trim(), dim: "#9a95b8", hot: cs.getPropertyValue("--kaya").trim() });
-  };
   function renderMarkers(venues) {
     // same places as last time (Show more, a re-render): keep the pins and the map where the user left it
     const key = venues.map((v) => v.id).join() + (state.near ? `|${state.near.lat},${state.near.lng},${$("near-radius").value}` : "");
     if (key === markersKey) return;
     markersKey = key;
     layer.clearLayers(); markers = {};
-    const pts = [], c = pinColours();
-    for (const v of venues) {
+    const pts = [], radius = pinR();
+    // worth-going pins are added last so they are drawn on top of the others
+    for (const v of [...venues].sort((a, b) => a.worth - b.worth)) {
       if (v.lat == null || v.lng == null) continue;
-      const m = L.circleMarker([v.lat, v.lng], { ...PIN, renderer: pins, fillColor: v.worth ? c.worth : c.dim }).addTo(layer);
+      const m = L.circleMarker([v.lat, v.lng], { ...PIN, radius, renderer: pins, fillColor: v.worth ? PIN_FILL.worth : PIN_FILL.dim }).addTo(layer);
       m.worth = v.worth;
       if (HOVER) m.bindTooltip(v.name, { direction: "top", offset: [0, -8] });
       m.bindPopup(`<b>${esc(v.name)}</b><br>${esc(v.mrt ? v.mrt + " MRT" : v.region || "")}<br><a href="#" data-open="${esc(v.id)}">Details</a>`);
@@ -426,7 +477,8 @@
       markers[v.id] = m;
       pts.push([v.lat, v.lng]);
     }
-    $("map-note").textContent = pts.length ? `${pts.length} on the map` : (state.near ? "Nothing in range" : "No coordinates yet");
+    // an empty list (a search with no match) gets no note at all: styles.css hides the empty box
+    $("map-note").textContent = pts.length ? `${pts.length} on the map` : state.near ? "Nothing in range" : venues.length ? "No coordinates yet" : "";
     if (state.near) {
       const me = [state.near.lat, state.near.lng];
       L.marker(me, { icon: L.divIcon({ className: "", html: `<div class="pin me"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false, title: state.near.label, zIndexOffset: 1000 }).addTo(layer);
@@ -440,8 +492,8 @@
   function hot(id, on) {
     const m = markers[id];
     if (!m) return;
-    const c = pinColours();
-    m.setStyle(on ? { radius: 11, fillColor: c.hot } : { radius: PIN.radius, fillColor: m.worth ? c.worth : c.dim });
+    m.setStyle(on ? { radius: pinR() + 5, weight: 3, color: PIN_FILL.worth, fillColor: PIN_FILL.hot }
+      : { radius: pinR(), weight: PIN.weight, color: PIN.color, fillColor: m.worth ? PIN_FILL.worth : PIN_FILL.dim });
     if (on) m.bringToFront();
   }
 
@@ -473,6 +525,8 @@
     return src ? src.url : `https://www.youtube.com/results?search_query=${encodeURIComponent(v.name + " Singapore")}`;
   }
 
+  /* Reading order: what it is, whether to go, what to do about it (book, directions), then the detail.
+     The first button is the primary one: Book a table when the place takes bookings, else Directions. */
   function drawerHtml(v) {
     const ranks = rankIndex[v.id] || [];
     const scored = ranks.find((r) => r.cat === state.cat) || ranks[0];
@@ -480,38 +534,40 @@
     const la = Number(v.lat).toFixed(6), lo = Number(v.lng).toFixed(6); // public OneMap static map, no token
     const img = v.lat != null ? `https://www.onemap.gov.sg/api/staticmap/getStaticImage?layerchosen=${document.documentElement.dataset.theme === "dark" ? "night" : "default"}&latitude=${la}&longitude=${lo}&zoom=16&height=320&width=512&points=[${la},${lo},%22196,58,38%22,%22%22]` : null;
     const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([v.name, v.address || v.region || "Singapore"].join(" "))}`;
+    const acts = [
+      v.booking_url ? [v.booking_url, "calendar-check", "Book a table"] : null,
+      [gmaps, "navigation-arrow", "Directions"],
+      v.website && v.website !== v.booking_url ? [v.website, "globe", "Website"] : null,
+      [ytUrl(v), "youtube-logo", "YouTube"],
+    ].filter(Boolean);
     const facts = [
-      v.address ? `<li class="wide"><i class="ph ph-map-pin"></i><span>${esc(v.address)} <button type="button" class="badge" data-copy="${esc(v.address)}">Copy</button></span></li>` : "",
-      v.mrt ? `<li><i class="ph ph-train"></i><span>${esc(v.mrt)} MRT${v.mrt_lines.length ? ` <small style="color:var(--ink-3)">${esc(v.mrt_lines.join(", "))}</small>` : ""}</span></li>` : "",
+      v.address ? `<li class="wide"><i class="ph ph-map-pin"></i><span>${esc(v.address)} <button type="button" class="copy" data-copy="${esc(v.address)}">Copy</button></span></li>` : "",
+      v.mrt ? `<li><i class="ph ph-train"></i><span>${esc(v.mrt)} MRT${v.mrt_lines.length ? ` <small>${esc(v.mrt_lines.join(", "))}</small>` : ""}</span></li>` : "",
       v.district ? `<li><i class="ph ph-compass"></i><span>${esc(v.district)}</span></li>` : "",
       cuisineOf(v).length ? `<li><i class="ph ph-fork-knife"></i><span>${esc(cuisineOf(v).join(", "))}</span></li>` : "",
-      v.price_level || v.price_text ? `<li><i class="ph ph-coins"></i><span>${v.price_level ? "$".repeat(v.price_level) : ""}${v.per_pax ? ` about S$${Math.round(v.per_pax)} a person` : ""}${v.price_est ? " (estimate)" : ""}${v.price_text ? ` <small style="color:var(--ink-3)">${esc(v.price_text)}</small>` : ""}</span></li>` : "",
+      v.price_level || priceNote(v) ? `<li><i class="ph ph-coins"></i><span>${v.price_level ? "$".repeat(v.price_level) : ""}${v.per_pax ? ` about S$${Math.round(v.per_pax)} a person` : ""}${v.price_est ? " (estimate)" : ""}${priceNote(v) ? ` <small>${esc(priceNote(v))}</small>` : ""}</span></li>` : "",
       v.rating ? `<li><i class="ph ph-star"></i><span>${v.rating} from ${v.reviews ?? "?"} Google reviews${v.trend ? `, ${esc(v.trend)}` : ""}</span></li>` : "",
       v.phone ? `<li><i class="ph ph-phone"></i><span><a href="tel:${esc(v.phone.replace(/\s/g, ""))}">${esc(v.phone)}</a></span></li>` : "",
       v.hygiene ? `<li><i class="ph ph-shield-check"></i><span>SFA hygiene grade ${esc(v.hygiene)}</span></li>` : "",
       v.best_for && v.best_for !== "not ranked yet" ? `<li class="wide"><i class="ph ph-heart"></i><span>Best for ${esc(v.best_for)}</span></li>` : "",
     ].filter(Boolean).join("");
     const chips = [v.new ? "New" : "", v.michelin, v.buffet ? "Buffet" : "", v.halal ? "Halal" : "", v.kids ? "Kid friendly" : "", v.private_room ? "Private room" : "", v.noise ? `${v.noise} noise` : "", ...(v.tags || [])].filter(Boolean);
-    return (img ? `<div class="photo-wrap"><img class="photo" src="${img}" alt="Map around ${esc(v.name)}" loading="lazy"><span class="photo-note">OneMap</span></div>` : "") +
-      `<div class="body">` +
+    return `<div class="body">` +
       `<h2>${esc(v.name)}${v.name_zh ? `<span class="zh">${esc(v.name_zh)}</span>` : ""}</h2>` +
-      (ranks.length ? `<div class="chips">${ranks.map((r) => `<span>#${r.rank} ${esc(shortLabel(r.cat))}</span>`).join("")}</div>` : "") +
-      `<div class="verdict ${v.worth ? "good" : "bad"}"><i class="ph ph-fill ${v.worth ? "ph-check-circle" : "ph-x-circle"}"></i>${v.worth ? "Worth going" : "Not worth going yet"} <small>${esc(v.why)}</small></div>` +
+      `<p class="verdict ${v.worth ? "good" : "bad"}"><i class="ph ${v.worth ? "ph-check-circle" : "ph-minus-circle"}"></i><b>${v.worth ? "Worth going" : "Not worth going yet"}</b><span>${esc(reason(v))}</span></p>` +
       (v.promo ? `<div class="promo-box"><b><i class="ph ph-gift"></i> ${esc(v.promo.deal)}</b>${v.promo.ends ? ` <small>until ${esc(v.promo.ends)}</small>` : ""} <a href="${esc(v.promo.url)}" target="_blank" rel="noopener">source</a></div>` : "") +
-      (v.summary ? `<p>${esc(v.summary)}</p>` : "") +
-      `<ul class="facts">${facts}</ul>` +
-      `<div class="actions">` +
-      (v.booking_url ? `<a class="primary" href="${esc(v.booking_url)}" target="_blank" rel="noopener"><i class="ph ph-calendar-check"></i>Book a table</a>` : "") +
-      `<a href="${gmaps}" target="_blank" rel="noopener"><i class="ph ph-navigation-arrow"></i>Directions</a>` +
-      (v.website && v.website !== v.booking_url ? `<a href="${esc(v.website)}" target="_blank" rel="noopener"><i class="ph ph-globe"></i>Website</a>` : "") +
-      `<a href="${esc(ytUrl(v))}" target="_blank" rel="noopener"><i class="ph ph-youtube-logo"></i>YouTube</a>` +
-      `</div>` +
+      (v.summary ? `<p class="about">${esc(v.summary)}</p>` : "") +
+      `<div class="actions">${acts.map(([href, icon, label], i) =>
+        `<a${i ? "" : ` class="primary"`} href="${esc(href)}" target="_blank" rel="noopener"><i class="ph ph-${icon}"></i>${label}</a>`).join("")}</div>` +
+      (facts ? `<ul class="facts">${facts}</ul>` : "") +
+      (img ? `<figure class="street"><img src="${img}" alt="Street map around ${esc(v.name)}" loading="lazy" width="512" height="320"><figcaption>Street map: ${ATTRIB}</figcaption></figure>` : "") +
+      (ranks.length ? `<h3>Where it ranks</h3><ul class="ranks">${ranks.map((r) => `<li><b>#${r.rank}</b>${esc(cap(shortLabel(r.cat)))}</li>`).join("")}</ul>` : "") +
       (v.dishes.length ? `<h3>Popular dishes</h3><div class="chips">${v.dishes.map((d) => `<span>${esc(d)}</span>`).join("")}</div>` : "") +
       (chips.length ? `<h3>Good to know</h3><div class="chips">${chips.map((d) => `<span>${esc(d)}</span>`).join("")}</div>` : "") +
       `<h3>Opening hours</h3>${hoursHtml(v.hours)}` +
       (entry && Object.keys(entry.components).length ? `<h3>Why it ranks #${entry.rank} on ${esc(shortLabel(scored.cat))}</h3>${scoreHtml(entry)}` : "") +
       (v.sources.length ? `<h3>Where it was recommended</h3><ul class="sources">${v.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><small>${esc(s.source)}${s.date ? ` ${s.date.slice(0, 7)}` : ""}</small></li>`).join("")}</ul>` : "") +
-      `<p class="report"><small>Checked ${esc((D.generated_at || "").slice(0, 10))}. Closed, moved or wrong? <a href="${esc(reportUrl(v))}" target="_blank" rel="noopener">Report it</a></small></p>` +
+      `<p class="note">Checked ${esc((D.generated_at || "").slice(0, 10))}. Closed, moved or wrong? <a href="${esc(reportUrl(v))}" target="_blank" rel="noopener">Report it</a></p>` +
       `</div>`;
   }
 
@@ -522,7 +578,7 @@
   }
 
   function hoursHtml(h) {
-    if (!h || !Object.keys(h).length) return `<p style="color:var(--ink-3)">Not known. Check before you go.</p>`;
+    if (!h || !Object.keys(h).length) return `<p class="note">Not known. Check before you go.</p>`;
     const today = DAYS[(new Date().getDay() + 6) % 7];
     return `<table class="hours">${DAYS.map((d) => {
       const slots = h[d];
@@ -535,7 +591,7 @@
     const max = parts[0][1] || 1;
     const adj = Object.entries(entry.adjustments || {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v > 0 ? "+" : ""}${v}`);
     return `<div class="score">${parts.map(([k, v]) => `<div><span>${esc(k.replace(/_/g, " "))}</span><i style="transform:scaleX(${(v / max).toFixed(3)})"></i><span>${v.toFixed(2)}</span></div>`).join("")}</div>` +
-      `<p style="color:var(--ink-3);font-size:0.85rem;margin-top:0.5rem">Score ${entry.score}${adj.length ? `, with ${esc(adj.join(", "))}` : ""}. Weights per list are in config/categories.yaml.</p>`;
+      `<p class="note">Score ${entry.score}${adj.length ? `, with ${esc(adj.join(", "))}` : ""}. Weights per list are in config/categories.yaml.</p>`;
   }
 
   // ------------------------------------------------------------ promos view
@@ -545,7 +601,7 @@
     $("deals").innerHTML = deals.length ? deals.map((v) =>
       `<li data-p><button type="button" class="deal" data-v="${esc(v.id)}"><b>${esc(v.name)}</b><span class="what"><i class="ph ph-${v.promo.festive ? "tree-evergreen" : "gift"}"></i> ${esc(v.promo.deal)}</span>` +
       `<small>${v.promo.ends ? `Until ${esc(v.promo.ends)}` : "End date not stated"}${v.mrt ? ` · ${esc(v.mrt)} MRT` : ""}</small></button></li>`).join("") :
-      `<li class="empty"><b>No current deals</b>The weekly search found nothing for the places on these lists. It runs again after the next weekly search.</li>`;
+      `<li class="empty"><b>No current deals</b>The weekly search found none for the places on these lists. It looks again next week.</li>`;
     $("deals").querySelectorAll("button").forEach((b) => b.onclick = () => openVenue(b.dataset.v));
   }
 

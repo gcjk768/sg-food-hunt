@@ -7,22 +7,18 @@
 <meta name="description" content="Where to eat in Singapore this weekend: cafes, zi char, hawker stalls and celebration dinners, ranked daily from the food blogs.">
 <meta name="color-scheme" content="light dark">
 <script>(function(){var t;try{t=localStorage.getItem("sgfh-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;document.documentElement.classList.add("js")})()</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' rx='4' transform='rotate(45 16 16)' fill='%23c43a26'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800;900&family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' rx='4' transform='rotate(45 16 16)' fill='%23c63a1b'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="motion.css">
 <style>html.theme-swap::view-transition-old(root), html.theme-swap::view-transition-new(root) { animation: revert; }</style>
 </head>
 <body>
-<div class="glow" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="app">
   <nav class="rail" data-mk-nav aria-label="Site">
-    <a class="brand" href="#"><span class="mark" aria-hidden="true"><i class="ph-fill ph-bowl-steam"></i></span><b>SG <br>Food <br>Hunt</b></a>
+    <a class="brand" href="#"><span class="mark" aria-hidden="true"><i class="ph ph-bowl-steam"></i></span><b>SG Food Hunt</b></a>
     <ul class="groups" id="groups" aria-label="Lists"></ul>
     <div class="rail-foot">
       <a class="promos-link" href="#promos" id="promos-link" data-count="0"><i class="ph ph-gift" aria-hidden="true"></i><span>Promos</span></a>
@@ -33,12 +29,18 @@
   </nav>
 
   <header class="mast">
-    <p class="eyebrow"><i class="ph-fill ph-map-pin" aria-hidden="true"></i>Singapore &middot; ranked every morning</p>
-    <h1 id="home-title"><span class="l"><span class="w" style="--i:0">Where</span> <span class="w" style="--i:1">to</span></span> <span class="l"><span class="w" style="--i:2">eat</span></span> <em><span class="w" style="--i:3">this</span> <span class="w" style="--i:4">weekend.</span></em></h1>
+    <h1 id="home-title">Where to eat this weekend</h1>
+    <p id="lede">Singapore restaurants, cafes and hawker stalls, ranked every morning from food blogs and reviews.</p>
     <div class="mast-row">
-      <p id="lede">Loading the latest run…</p>
+      <ul class="stats" id="stats" aria-label="Totals" hidden>
+        <li><button type="button" data-how="places" aria-expanded="false" title="How is this counted?"><b id="s-places">0</b><span>places</span></button></li>
+        <li><button type="button" data-how="worth" aria-expanded="false" title="How is this counted?"><b id="s-worth">0</b><span>worth going</span></button></li>
+        <li><button type="button" data-how="new" aria-expanded="false" title="How is this counted?"><b id="s-new">0</b><span>new</span></button></li>
+        <li><button type="button" data-how="mich" aria-expanded="false" title="How is this counted?"><b id="s-mich">0</b><span>Michelin</span></button></li>
+      </ul>
       <p class="fresh" id="fresh" role="status" hidden><i aria-hidden="true"></i><span></span></p>
     </div>
+    <div class="how" id="how" role="note" hidden></div>
     <label class="search">
       <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
       <span class="visually-hidden">Search venues</span>
@@ -58,68 +60,65 @@
   </aside>
 
   <main class="main">
-    <ul class="stats" id="stats" aria-label="Totals" hidden>
-      <li class="t-places"><button type="button" data-how="places" aria-expanded="false"><b id="s-places">0</b><span>places on the lists</span></button></li>
-      <li class="t-worth"><button type="button" data-how="worth" aria-expanded="false"><b id="s-worth">0</b><span>worth going</span></button></li>
-      <li class="t-new"><button type="button" data-how="new" aria-expanded="false"><b id="s-new">0</b><span>new</span></button></li>
-      <li class="t-mich"><button type="button" data-how="mich" aria-expanded="false"><b id="s-mich">0</b><span>Michelin</span></button></li>
-    </ul>
-    <div class="how" id="how" role="note" hidden></div>
+    <section class="changes" id="changes" hidden>
+      <h2>Since the last run</h2>
+      <ul id="changes-list"></ul>
+    </section>
 
-    <div class="ribbon" aria-hidden="true"><div class="track"><span>Chicken rice</span><span>Laksa</span><span>Chilli crab</span><span>Char kway teow</span><span>Bak kut teh</span><span>Kaya toast</span><span>Satay</span><span>Roti prata</span><span>Hokkien mee</span><span>Nasi lemak</span><span>Chicken rice</span><span>Laksa</span><span>Chilli crab</span><span>Char kway teow</span><span>Bak kut teh</span><span>Kaya toast</span><span>Satay</span><span>Roti prata</span><span>Hokkien mee</span><span>Nasi lemak</span></div></div>
+    <section id="list-view">
+      <div class="list-head">
+        <h2 id="list-title">All places</h2>
+        <span class="count" id="list-count"></span>
+        <button class="reset" id="f-reset" type="button" hidden>Reset filters</button>
+      </div>
+      <ul class="tabs" id="tabs" role="tablist"></ul>
+      <form class="near-form" id="near-form" hidden>
+        <label for="near-q">Where are you?</label>
+        <input id="near-q" type="search" placeholder="MRT station, mall or street" autocomplete="off">
+        <button type="submit">Find</button>
+        <button type="button" class="ghost" id="near-cancel">Cancel</button>
+        <small id="near-hint">Or tap the map where you are.</small>
+        <ul id="near-results"></ul>
+      </form>
+      <div class="near-bar" id="near-bar" hidden>
+        <i class="ph ph-map-pin" aria-hidden="true"></i><span id="near-label"></span>
+        <label>Within <select id="near-radius"><option value="1">1 km</option><option value="2" selected>2 km</option><option value="5">5 km</option><option value="">any distance</option></select></label>
+        <button type="button" class="ghost" id="near-change">Change</button>
+        <button type="button" class="ghost" id="near-clear">Clear</button>
+      </div>
+      <!-- One row of filter chips. #f-worth holds the state for the "worth going" chip (a button that also shows the count).
+           A menu chip is a label with the real <select> lying invisibly on top of it: the chip reads "Region" until
+           a value is chosen (app.js writes the chosen option into the <span>), and the menu itself stays native. -->
+      <div class="filters" id="filters">
+        <button type="button" class="chip worth-chip" id="worth-chip" aria-pressed="false" hidden></button>
+        <input type="checkbox" id="f-worth" hidden>
+        <label class="chip"><input type="checkbox" id="f-new"><span>New</span></label>
+        <label class="chip"><input type="checkbox" id="f-michelin"><span>Michelin</span></label>
+        <label class="chip"><input type="checkbox" id="f-halal"><span>Halal</span></label>
+        <label class="chip"><input type="checkbox" id="f-weekend"><span>Open weekends</span></label>
+        <span class="picks">
+          <label class="chip pick"><span aria-hidden="true">Region</span>
+            <select id="f-region" aria-label="Region" data-label="Region"><option value="">Any region</option><option>Central</option><option>East</option><option>North</option><option>North East</option><option>West</option></select>
+            <i class="ph ph-caret-down" aria-hidden="true"></i>
+          </label>
+          <label class="chip pick"><span aria-hidden="true">Price</span>
+            <select id="f-price" aria-label="Price, at most" data-label="Price"><option value="">Any price</option><option value="1">$ about S$15</option><option value="2">Up to $$ about S$35</option><option value="3">Up to $$$ about S$80</option></select>
+            <i class="ph ph-caret-down" aria-hidden="true"></i>
+          </label>
+        </span>
+      </div>
+      <ul class="rows" id="rows"></ul>
+      <button class="more" id="more" type="button" hidden>Show more</button>
+    </section>
 
-  <section class="changes" id="changes" hidden>
-    <h2><i class="ph ph-fill ph-lightning" aria-hidden="true"></i> Since the last run</h2>
-    <ul id="changes-list"></ul>
-  </section>
-
-  <section id="list-view">
-    <div class="list-head">
-      <h2 id="list-title">Cafes &amp; brunch</h2>
-      <span class="count" id="list-count"></span>
-      <button type="button" class="worth-chip" id="worth-chip" aria-pressed="false" hidden></button>
-    </div>
-    <ul class="tabs" id="tabs" role="tablist"></ul>
-    <form class="near-form" id="near-form" hidden>
-      <label for="near-q">Where are you?</label>
-      <input id="near-q" type="search" placeholder="Postal code, MRT or place" autocomplete="off">
-      <button type="submit">Find</button>
-      <button type="button" class="ghost" id="near-cancel">Cancel</button>
-      <small id="near-hint">Or tap the map where you are.</small>
-      <ul id="near-results"></ul>
-    </form>
-    <div class="near-bar" id="near-bar" hidden>
-      <i class="ph ph-fill ph-map-pin" aria-hidden="true"></i><span id="near-label"></span>
-      <label>Within <select id="near-radius"><option value="1">1 km</option><option value="2" selected>2 km</option><option value="5">5 km</option><option value="">any distance</option></select></label>
-      <button type="button" class="ghost" id="near-change">Change</button>
-      <button type="button" class="ghost" id="near-clear">Clear</button>
-    </div>
-    <div class="filters" id="filters" data-p>
-      <label><input type="checkbox" id="f-worth"> Worth going only</label>
-      <label>Region
-        <select id="f-region"><option value="">Any</option><option>Central</option><option>East</option><option>North</option><option>North East</option><option>West</option></select>
-      </label>
-      <label>Price
-        <select id="f-price"><option value="">Any</option><option value="1">$ about S$15</option><option value="2">$$ about S$35</option><option value="3">$$$ about S$80</option><option value="4">$$$$ S$160 and up</option></select>
-      </label>
-      <label><input type="checkbox" id="f-halal"> Halal</label>
-      <label><input type="checkbox" id="f-weekend"> Open weekends</label>
-      <label><input type="checkbox" id="f-michelin"> Michelin</label>
-      <label><input type="checkbox" id="f-new"> New</label>
-      <button class="reset" id="f-reset" type="button">Reset</button>
-    </div>
-    <ul class="rows" id="rows"></ul>
-    <button class="more" id="more" type="button" hidden>Show more</button>
-  </section>
-
-  <section id="promos-view" hidden>
-    <div class="list-head">
-      <h2>Promos at your places</h2>
-      <span class="count" id="promos-count"></span>
-    </div>
-    <p id="promos-note" style="color:var(--ink-2);margin:0 0 1rem;">Found by web search for the places on these lists. Each deal links to its source. Check it before you go.</p>
-    <ul class="deals" id="deals"></ul>
-  </section>
+    <section id="promos-view" hidden>
+      <div class="list-head">
+        <h2>Promos at your places</h2>
+        <span class="count" id="promos-count"></span>
+      </div>
+      <p class="note" id="promos-note">Found by web search for the places on these lists. Each deal links to its source. Check it before you go.</p>
+      <ul class="deals" id="deals"></ul>
+    </section>
 
     <footer id="foot" data-p></footer>
   </main>

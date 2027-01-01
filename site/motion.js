@@ -87,16 +87,6 @@
     run();
   }
 
-  // list title: slam in when the list changes
-  const title = $("list-title");
-  if (title) {
-    let last = title.textContent;
-    new MutationObserver(() => {
-      if (title.textContent === last) return;
-      last = title.textContent; title.classList.remove("swap"); void title.offsetWidth; title.classList.add("swap");
-    }).observe(title, { childList: true, characterData: true, subtree: true });
-  }
-
   // ------------------------------------------------------------ 3. totals, freshness and "how is this made" (needs the data)
   let D = null, chip = null, when = null;
   const HOW = () => {

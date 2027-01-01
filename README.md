@@ -44,7 +44,7 @@ The step numbers match the diagram.
 5. **Analyse.** The stored, anonymised review and article snippets are scored for food, service, ambience and value, plus a noise level and a rating trend. This uses lexicons, or Claude when it's available.
 6. **Score.** Each of the 15 categories ranks every venue with its own weights. Bonuses: Michelin, multiple sources, social buzz (capped). Penalties: declining rating trend, poor SFA hygiene grade, temporarily closed.
 7. **Diff + publish.** Venue, category and run notes go to the Obsidian vault, and CSV/JSON exports go to `data/exports/<run_id>/`. The diff goes to Telegram, and optionally to email and Google Sheets.
-8. **Website.** `sgfoodhunt/site.py` writes `data/site/data.json` after every run (or `sgfh site`): every venue that holds a rank, grouped the way people ask (restaurants by price: cheap, affordable, expensive; cafes and brunch, zi char, hawker, dinner for four, special occasions, new openings), with its worth-going verdict and reason, nearest MRT, hours, score breakdown, sources and any current promo. The static page in `site/` (plain HTML, CSS and JS, Leaflet on OneMap tiles) is served by the `food-site` nginx container on port 8783. The same data drives the Telegram cards, so the site can replace them.
+8. **Website.** `sgfoodhunt/site.py` writes `data/site/data.json` after every run (or `sgfh site`): every venue that holds a rank, grouped the way people ask (restaurants by price: cheap, affordable, expensive; cafes and brunch, zi char, hawker, dinner for four, special occasions, new openings), with its worth-going verdict and reason, nearest MRT, hours, score breakdown, sources and any current promo. The static page in `site/` (plain HTML, CSS and JS, Leaflet with a satellite map, one self-hosted font) is served by the `food-site` nginx container on port 8783. The same data drives the Telegram cards, so the site can replace them.
 
 ## Tech stack
 
@@ -59,7 +59,7 @@ The step numbers match the diagram.
 | AI (optional) | Claude Code CLI in print mode (`claude -p --json-schema`) |
 | Storage | JSON / JSONL / Markdown files, no database |
 | Outputs | Obsidian vault, Telegram Bot API, CSV/JSON, SMTP, Google Sheets (gspread), Streamlit + pydeck dashboard |
-| Runtime | Docker (python:3.11-slim + Node for the Claude CLI), Docker Compose on a Synology NAS |
+| Runtime | Docker (python:3.11-slim + Node for the Claude CLI), Docker Compose on a UGREEN NAS |
 | CI | GitHub Actions: ruff, mypy, pytest |
 
 ## Getting started
@@ -154,7 +154,7 @@ sgfoodhunt/
   scoring/ ranking.py   per-category scores
   social/               optional buzz module (exports, oEmbed, SERP, hashtag API)
   site.py               data/site/data.json for the website
-site/                   the website (index.html, app.js, styles.css, nginx.conf), served by the food-site container
+site/                   the website (index.html, app.js, motion.js, styles.css, motion.css, fonts/, nginx.conf), served by the food-site container
   diff.py notify.py     run-to-run diff, Telegram / email
   reporting/ storage/   vault notes, exports, run store
   dashboard/            Streamlit app
